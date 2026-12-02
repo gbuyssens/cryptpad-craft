@@ -1,5 +1,5 @@
 {
-  "_comment": "Source unique des apps Craft branchées dans CryptPad. builtin: le type existe déjà dans CryptPad (Document, Tableur, Présentation) ; sinon register-types.js le crée. firstVersion: comment naît la version 1 d'un document neuf (saveAs : l'app accepte un chemin ; saveBytes : l'app rend ses octets ; import : l'utilisateur importe ou ouvre un fichier). control: ajouter ?control pour obtenir window.<app>. saveCmd: commande d'enregistrement pour l'enregistrement automatique (null : pas d'enregistrement automatique). readView: commande lancée en lecture seule. mediaImport: l'app assemble des médias (montage) : les fichiers acceptés autres que le document rejoignent le projet, et les exports sont déposés dans le Drive. notice: clé de texte (i18n.js) affichée en bandeau d'information à l'ouverture. firstVersion app : l'utilisateur crée le fichier dans l'app (ou en ouvre un du Drive), son premier enregistrement devient la version 1. hostParams : paramètres ajoutés à l'URL de l'app. saveAsCmd : commande « enregistrer sous » ($name = nom du fichier), file.saveAs par défaut. afterOpen : commande lancée après l'ouverture d'un fichier ; le fichier qu'elle rend est ignoré (CADCraft : donner un nom au dessin pour que qsave fonctionne).",
+  "_comment": "Source unique des apps Craft branchées dans CryptPad. builtin: le type existe déjà dans CryptPad (Document, Tableur, Présentation) ; sinon register-types.js le crée. firstVersion: comment naît la version 1 d'un document neuf (saveAs : l'app accepte un chemin ; saveBytes : l'app rend ses octets ; import : l'utilisateur importe ou ouvre un fichier). control: ajouter ?control pour obtenir window.<app>. saveCmd: commande d'enregistrement pour l'enregistrement automatique (null : pas d'enregistrement automatique). readView: commande lancée en lecture seule. mediaImport: l'app assemble des médias (montage) : les fichiers acceptés autres que le document rejoignent le projet, et les exports sont déposés dans le Drive. notice: clé de texte (i18n.js) affichée en bandeau d'information à l'ouverture. firstVersion app : l'utilisateur crée le fichier dans l'app (ou en ouvre un du Drive), son premier enregistrement devient la version 1. hostParams : paramètres ajoutés à l'URL de l'app. saveAsCmd : commande « enregistrer sous » ($name = nom du fichier), file.saveAs par défaut. afterOpen : commande lancée après l'ouverture d'un fichier ; le fichier qu'elle rend est ignoré (CADCraft : donner un nom au dessin pour que qsave fonctionne). viewer : la visionneuse du Drive (double-clic sur un fichier) affiche les fichiers de ce format dans cette app ; un enregistrement y crée une copie dans le Drive.",
   "types": [
     {
       "type": "doc",
@@ -110,7 +110,8 @@
       ],
       "firstVersion": "import",
       "control": true,
-      "saveCmd": null
+      "saveCmd": null,
+      "viewer": true
     },
     {
       "type": "filmcraft",

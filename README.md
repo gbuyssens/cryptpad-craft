@@ -51,7 +51,8 @@ encryption.
   `.pptx`, `.ppt`…), *Export* and *Download* return the stored file; templates work.
   A file already uploaded to the Drive opens in a Craft app with right-click → *Open in …*
   or from the file viewer's *File* menu: CryptPad files are immutable, so this creates an
-  editable copy and leaves the original untouched.
+  editable copy and leaves the original untouched. PDFs open directly in PdfCraft when
+  double-clicked; saving there stores a copy in the Drive.
 
 Only two of CryptPad's files change: the boot script of `www/{doc,sheet,presentation}/index.html`
 and `inner.html` is pointed at the integration. The outer boot script is CryptPad's generic one

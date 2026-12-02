@@ -79,7 +79,8 @@ types.forEach((t) => {
         notice: t.notice || null,
         hostParams: t.hostParams || null,
         saveAsCmd: t.saveAsCmd || ['file.saveAs', { path: '$name' }],
-        afterOpen: t.afterOpen || null
+        afterOpen: t.afterOpen || null,
+        viewer: Boolean(t.viewer)
     };
 });
 write('www/common/craft/types.js',
@@ -91,10 +92,31 @@ write('www/common/craft/types.js',
 replaceOnce('www/file/inner.js', "                    toolbar.$file.show();\n",
     "                    toolbar.$file.show();\n" +
     "                    // cryptpad-craft : ouvrir ce fichier dans une app Craft\n" +
+    "                    require(['/common/craft/viewer.js'], function (Viewer) {\n" +
+    "                        Viewer.takeOverEarly(common, $dlview, metadata, {\n" +
+    "                            title: metadata.name, fileType: metadata.type,\n" +
+    "                            href: '/file/#' + priv.filehash, password: priv.password, channel: hexFileName\n" +
+    "                        });\n" +
+    "                    });\n" +
     "                    require(['/common/craft/open-with.js'], function (OpenWith) {\n" +
     "                        OpenWith.addViewerEntries(common, toolbar, UIElements, {\n" +
     "                            title: metadata.name,\n" +
     "                            fileType: metadata.type,\n" +
+    "                            href: '/file/#' + priv.filehash,\n" +
+    "                            password: priv.password,\n" +
+    "                            channel: hexFileName\n" +
+    "                        });\n" +
+    "                    });\n");
+
+// 1c. Visionneuse : un fichier d'un format « viewer » (PDF) s'affiche dans son app Craft
+replaceOnce('www/file/inner.js',
+    "                MediaTag($mt[0]).on('complete', function (decrypted) {\n                    $mt.css('transform', '');\n",
+    "                MediaTag($mt[0]).on('complete', function (decrypted) {\n                    $mt.css('transform', '');\n" +
+    "                    // cryptpad-craft : afficher ce fichier dans son app Craft (PDF → PdfCraft)\n" +
+    "                    require(['/common/craft/viewer.js'], function (Viewer) {\n" +
+    "                        Viewer.takeOver(common, $dlview, decrypted, {\n" +
+    "                            title: decrypted.metadata && decrypted.metadata.name,\n" +
+    "                            fileType: decrypted.metadata && decrypted.metadata.type,\n" +
     "                            href: '/file/#' + priv.filehash,\n" +
     "                            password: priv.password,\n" +
     "                            channel: hexFileName\n" +

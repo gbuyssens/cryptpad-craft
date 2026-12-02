@@ -72,7 +72,7 @@ async def wait_rev(frame, minimum, timeout=120):
 
 
 async def wait_app(frame, timeout=180):
-    await frame.wait_for_function("() => window.APP && APP.appReady", timeout=timeout * 1000)
+    await frame.wait_for_function("() => window.APP && APP.appReady && APP.docOpen", timeout=timeout * 1000)
 
 
 async def file_contains(frame, text):
@@ -171,7 +171,7 @@ async def run_type(ctx, page, typ):
     await wait_rev(fr, 3)
     k_new = await fr.evaluate("() => APP.loadedKey")
     try:
-        await fr2.wait_for_function("(k) => APP.loadedKey === k && APP.appReady", arg=k_new, timeout=90000)
+        await fr2.wait_for_function("(k) => APP.loadedKey === k && APP.appReady && APP.docOpen", arg=k_new, timeout=90000)
         suivi = True
     except Exception:  # noqa: BLE001
         suivi = False
@@ -363,6 +363,33 @@ async def run_open_with(ctx, page):
     except Exception:  # noqa: BLE001
         vu = False
     note("ouvrir avec : entrée dans la visionneuse", vu)
+    # Le PDF s'affiche dans PdfCraft (et non l'aperçu de CryptPad)
+    try:
+        await viewer.locator("#cp-app-craft-viewer iframe").wait_for(state="attached", timeout=60000)
+        pris = True
+    except Exception:  # noqa: BLE001
+        pris = False
+    info = await viewer.evaluate("() => { const b = document.querySelector('.cp-app-craft-viewer-banner'); return b ? b.textContent : null; }")
+    note("visionneuse : le PDF du Drive s'ouvre dans PdfCraft", pris and bool(info), bandeau=(info or "")[:80])
+    craft_fr = None
+    for _ in range(120):
+        craft_fr = next((f for f in page.frames if "/pdfcraft/index.html" in f.url), None)
+        if craft_fr:
+            break
+        await asyncio.sleep(0.5)
+    if craft_fr:
+        await asyncio.sleep(5)
+        await craft_fr.evaluate("""(b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) { u[i] = bin.charCodeAt(i); }
+            parent.postMessage({ type: 'pdfcraft:save', name: 'ancien.pdf', saveAs: false, bytes: u.buffer }, location.origin, [u.buffer]); }""", b64)
+        copie = None
+        for _ in range(60):
+            copie = await viewer.evaluate("() => new Promise((r) => require(['/common/craft/viewer.js'], (V) => r(V.lastCopy || null)))")
+            if copie:
+                break
+            await asyncio.sleep(1)
+        note("visionneuse : un enregistrement crée une copie dans le Drive", bool(copie) and copie.get("name") == "ancien (modifié).pdf",
+             copie=(copie or {}).get("name"))
     await page.screenshot(path=f"{OUT}/ouvrir-avec-1-visionneuse.png")
 
     # Drive : clic droit sur le fichier, « Ouvrir dans PDF »
@@ -456,6 +483,16 @@ async def run_film(ctx, page):
     v1 = await fr.evaluate("() => ({name: APP.content.craft.name, rev: APP.content.craft.rev})")
     note("montage : version 1 (projet vide) créée", v1["name"].endswith(".fcproj"), **v1)
     url = page.url
+    vide = None
+    for _ in range(20):
+        vide = await fr.evaluate("() => { const b = document.getElementById('cp-app-craft-banner'); return b && getComputedStyle(b).display !== 'none' ? b.textContent : null; }")
+        if vide:
+            break
+        await asyncio.sleep(0.5)
+    bouton = await fr.evaluate("() => { const b = document.querySelector('.cp-toolbar-icon-craftmedia'); return !!(b && b.offsetParent); }")
+    html = await fr.evaluate("() => { const b = document.getElementById('cp-app-craft-banner'); return b ? (b.getAttribute('style') || '') + ' || ' + b.innerHTML.slice(0, 200) : null; }")
+    note("montage : bouton « Ajouter des médias » visible et bandeau de projet vide", bouton and bool(vide) and "Drive" in vide,
+         bouton=bouton, bandeau=(vide or "")[:80], html=html)
 
     # Deux médias déposés dans le Drive, puis ajoutés au projet
     h_png = await fr.evaluate(UPLOAD_JS, [base64.b64encode(png()).decode(), "image-test.png", "image/png"])
@@ -463,6 +500,7 @@ async def run_film(ctx, page):
     for href, name, mime in ((h_png, "image-test.png", "image/png"), (h_wav, "son-test.wav", "audio/wav")):
         await fr.evaluate("(r) => APP.addMedia(r)", {"href": href, "name": name, "fileType": mime})
         await asyncio.sleep(2)
+    await fr.wait_for_function("() => !APP.mediaSyncing", timeout=30000)
     nmedia = await fr.evaluate("() => (APP.content.craft.media || []).length")
     proj = await craft(fr, typ, "project.inspect")
     items = [c.get("item") for c in (proj.get("root", {}).get("children", []) if isinstance(proj, dict) else [])]
@@ -477,6 +515,24 @@ async def run_film(ctx, page):
     n1 = len(proj1.get("root", {}).get("children", [])) if isinstance(proj1, dict) else -1
     note("montage : séquence créée et projet enregistré (version 2)", True, sequence=str(seq)[:80], elements=n1)
     await page.screenshot(path=f"{OUT}/montage-1-projet.png")
+
+    # Un média arrivé dans FilmCraft hors de l'intégration (glisser-déposer) : recopié dans le Drive
+    b64l = base64.b64encode(png(160, 90)).decode()
+    await fr.evaluate("""(b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) { u[i] = bin.charCodeAt(i); }
+        document.getElementById('cp-app-craft-frame').contentWindow.postMessage(
+            { type: 'filmcraft:open', name: 'local.png', bytes: u.buffer }, location.origin, [u.buffer]); }""", b64l)
+    await asyncio.sleep(4)
+    await craft(fr, typ, "file.save")
+    try:
+        await fr.wait_for_function("() => (APP.content.craft.media || []).some(m => m.key === 'local.png' && m.href) && !APP.syncing && !APP.mediaSyncing", timeout=90000)
+        recopie = True
+    except Exception:  # noqa: BLE001
+        recopie = False
+    proj1 = await craft(fr, typ, "project.inspect")
+    n1 = len(proj1.get("root", {}).get("children", [])) if isinstance(proj1, dict) else -1
+    note("montage : média importé hors intégration recopié dans le Drive et référencé", recopie, elements=n1)
+    await wait_rev(fr, 3)
 
     # Réouverture : les médias reviennent du Drive, rien ne manque
     await page.goto("about:blank")

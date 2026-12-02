@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 — 2026-12-02
+
+- File viewer: a file of a `viewer` format (PDF) opens directly in its Craft app; saving creates
+  a copy in the Drive, *Create a document* turns it into a versioned document.
+- Video editing: visible *Add media from the Drive* button, banner on an empty project, media
+  that reach FilmCraft another way (drag and drop) are copied to the Drive on save, readable
+  media names (`name-<id>.ext`).
+- Media references and versions are reported saved only once the server has them; an explicit
+  "document open" state guards every call to the app; typed banners.
+- End-to-end test: 49/49.
+
 ## 0.4.0 — 2026-12-02
 
 - New types: **Interface design** (FigCraft 0.19.0, confirmed saves with `save=managed`) and

@@ -114,7 +114,7 @@ define([
     };
     var refreshStatus = function () {
         if (framework && framework.isReadOnly()) { return setStatus('readonly'); }
-        if (APP.committing) { return setStatus('saving'); }
+        if (APP.committing || APP.mediaSyncing || APP.syncing) { return setStatus('saving'); }
         if (APP.dirty) { return setStatus('dirty'); }
         var c = APP.content && APP.content.craft;
         if (c && c.savedAt) { return setStatus('saved', c.savedAt); }
@@ -125,8 +125,13 @@ define([
         $loading.find('.cp-app-craft-loading-text').text(text);
         $loading.show();
     };
-    var hideBanner = function () { $banner.empty().hide(); };
-    var showBanner = function (text, actions, level) {
+    var hideBanner = function () { APP.bannerKind = null; $banner.empty().hide(); };
+    // kind : à quoi sert le bandeau, pour ne masquer que ceux qu'une action rend caducs
+    var hideBannerIf = function (kinds) {
+        if (kinds.indexOf(APP.bannerKind) !== -1) { hideBanner(); }
+    };
+    var showBanner = function (text, actions, level, kind) {
+        APP.bannerKind = kind || null;
         $banner.empty().attr('data-level', level || 'info');
         $banner.append(h('span.cp-app-craft-banner-text', text));
         (actions || []).forEach(function (a) {
@@ -143,6 +148,7 @@ define([
     // (Re)charge l'app dans l'iframe ; `file` = { name, bytes } à ouvrir.
     var loadFrame = function (file, after) {
         APP.appReady = false;
+        APP.docOpen = false;    // vrai une fois le fichier réellement ouvert dans l'app
         APP.dirty = false;
         APP.pendingOpen = file || null;
         APP.afterReady = after || null;
@@ -180,7 +186,16 @@ define([
             }
             // Laisse à l'app le temps d'ouvrir le fichier reçu
             (f ? waitDocOpen() : Promise.resolve()).then(function () { setTimeout(function () {
-                if (DEF.notice && !APP.noticeShown && !framework.isReadOnly() && $banner.is(':hidden')) {
+                APP.docOpen = true;
+                if (DEF.mediaImport && f && !mediaList().length && !APP.emptyShown && canSave()) {
+                    // Projet vide : le navigateur de médias de FilmCraft ne voit pas le Drive
+                    APP.emptyShown = true;
+                    showBanner(t('mediaEmpty'), [{
+                        label: t('addMedia'),
+                        primary: true,
+                        onClick: function () { pickMedia(); }
+                    }], 'info', 'empty');
+                } else if (DEF.notice && !APP.noticeShown && !framework.isReadOnly() && $banner.is(':hidden')) {
                     APP.noticeShown = true;
                     showBanner(t(DEF.notice), [], 'info');
                 }
@@ -237,7 +252,7 @@ define([
         APP.autoTimer = setTimeout(function () { requestSave(); }, AUTOSAVE_MS);
     };
     var requestSave = function () {
-        if (!APP.dirty || !canSave() || !APP.appReady || !DEF.saveCmd) { return; }
+        if (!APP.dirty || !canSave() || !APP.docOpen || !DEF.saveCmd) { return; }
         exec(DEF.saveCmd).catch(function (e) { console.warn('CRAFT_AUTOSAVE', e); });
     };
 
@@ -278,6 +293,7 @@ define([
             // Contrat craft-web-host : une app qui numérote ses enregistrements (id)
             // ne se considère enregistrée qu'à réception de <app>:saved.
             if (ok && d.id !== undefined) { postToApp({ type: DEF.craft + ':saved', id: d.id }); }
+            if (ok) { syncAppFiles(); }
         });
     };
 
@@ -374,7 +390,7 @@ define([
             APP.currentName = name;
             framework.localChange();
             addLinkedCheckpoint(rtChannel, Files.blobId(href));
-            hideBanner();
+            hideBannerIf(['remote', 'ask']); // une nouvelle version rend ces bandeaux caducs
             // « Enregistré » seulement quand le serveur a validé la nouvelle référence :
             // fermer l'onglet avant ferait perdre le lien vers cette version.
             return new Promise(function (resolve) {
@@ -473,7 +489,7 @@ define([
             label: t('pickFromDrive'),
             primary: true,
             onClick: function () { pickFromDrive(); }
-        }], 'info');
+        }], 'info', 'ask');
     };
 
     // Ce qui doit suivre la création de la version 1 (ex. : la vidéo de départ)
@@ -557,7 +573,7 @@ define([
                     hideBanner();
                     openFile(last.cp.file, c.craft && c.craft.name);
                 }
-            }], 'warning');
+            }], 'warning', 'remote');
             return;
         }
         openFile(last.cp.file, c.craft && c.craft.name);
@@ -617,10 +633,14 @@ define([
     var mediaList = function () {
         return (APP.content && APP.content.craft && APP.content.craft.media) || [];
     };
+    // Nom stable d'un média dans l'app : son nom d'abord (lisible dans le panneau Projet),
+    // puis 8 caractères de son blob pour distinguer deux fichiers homonymes
     var mediaKey = function (ref) {
         var id = String(Files.blobId(ref.href, ref.password) || '').slice(0, 8);
         var name = String(Apps.baseName(ref.name) || 'media').replace(/[^A-Za-z0-9._-]+/g, '_');
-        return id + '-' + name;
+        var ext = Apps.extOf(name);
+        var base = ext ? name.slice(0, -(ext.length + 1)) : name;
+        return base + '-' + id + (ext ? '.' + ext : '');
     };
     var mediaBytes = function (m) {
         if (APP.mediaCache[m.key]) { return Promise.resolve(APP.mediaCache[m.key]); }
@@ -697,17 +717,8 @@ define([
             APP.mediaCache[key] = b;
             var copy = b.slice();
             postToApp({ type: DEF.craft + ':open', name: key, bytes: copy.buffer }, [copy.buffer]);
-            var c = APP.content = APP.content || emptyContent();
-            c.craft = $.extend({}, c.craft, {
-                media: list.concat([{
-                    key: key,
-                    href: ref.href,
-                    password: ref.password || undefined,
-                    name: ref.name,
-                    fileType: ref.fileType || undefined
-                }])
-            });
-            framework.localChange();
+            addMediaRef($.extend({}, ref, { key: key }));
+            hideBannerIf(['empty']);
             UI.log(t('mediaAdded', [ref.name]));
             return true;
         }, function (err) {
@@ -716,6 +727,73 @@ define([
             return false;
         });
     };
+    // Attend que le serveur ait validé le contenu du pad (comme pour une version)
+    var whenSynced = function () {
+        APP.mediaSyncing = (APP.mediaSyncing || 0) + 1;
+        refreshStatus();
+        return new Promise(function (resolve) {
+            var done = Util.once(function () {
+                APP.mediaSyncing--;
+                refreshStatus();
+                resolve();
+            });
+            setTimeout(done, 20000);
+            framework._.cpNfInner.whenRealtimeSyncs(done);
+        });
+    };
+
+    var addMediaRef = function (ref) {
+        var c = APP.content = APP.content || emptyContent();
+        c.craft = $.extend({}, c.craft, {
+            media: mediaList().concat([{
+                key: ref.key,
+                href: ref.href,
+                password: ref.password || undefined,
+                name: ref.name,
+                fileType: ref.fileType || undefined
+            }])
+        });
+        framework.localChange();
+        return whenSynced();
+    };
+
+    // Un média arrivé dans l'app par un autre chemin (glisser-déposer depuis l'ordinateur,
+    // import de l'app) n'existe que dans sa mémoire : on le recopie dans le Drive et on le
+    // référence, sinon il manquerait à la prochaine ouverture.
+    var syncAppFiles = function () {
+        var a = api();
+        if (!DEF.mediaImport || APP.syncing || !a || typeof(a.files) !== 'function' ||
+                typeof(a.readFile) !== 'function' || !common.isLoggedIn() || !canSave()) {
+            return Promise.resolve();
+        }
+        var known = {};
+        mediaList().forEach(function (m) { known[m.key] = true; });
+        var fresh = [];
+        try {
+            fresh = (a.files() || []).filter(function (f) {
+                return f && /^\/files\/[^/]+$/.test(f.path) && !known[f.path.slice(7)];
+            });
+        } catch (e) { return Promise.resolve(); }
+        if (!fresh.length) { return Promise.resolve(); }
+        APP.syncing = true;
+        UI.log(t('copyingLocal', [fresh.length]));
+        return fresh.reduce(function (p, f) {
+            return p.then(function () {
+                var key = f.path.slice(7);
+                return Promise.resolve(a.readFile(f.path)).then(function (data) {
+                    var u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
+                    return uploadToDrive(key, u8).then(function (href) {
+                        APP.mediaCache[key] = u8;
+                        addMediaRef({ key: key, href: href, name: key, fileType: Apps.mime(Apps.extOf(key)) });
+                    });
+                }).catch(function (err) { console.error('CRAFT_SYNC_FILES', f.path, err); });
+            });
+        }, Promise.resolve()).then(function () {
+            APP.syncing = false;
+            UI.log(t('copiedLocal'));
+        });
+    };
+
     var pickMedia = function () {
         if (!canSave()) { return; }
         common.openFilePicker({
@@ -926,6 +1004,16 @@ define([
             hiddenReadOnly: true
         }, DEF.mediaImport ? pickMedia : pickFromDrive);
         fw._.toolbar.$drawer.append(UIElements.getEntryFromButton($pick));
+        if (DEF.mediaImport) {
+            // Bouton visible : c'est par là qu'on cherche ses fichiers, pas dans FilmCraft
+            fw._.toolbar.$bottomL.append(common.createButton('', true, {
+                icon: 'add',
+                text: t('addMedia'),
+                name: 'craftmedia',
+                drawer: false,
+                hiddenReadOnly: true
+            }, pickMedia));
+        }
 
         fw.start();
     };

@@ -54,7 +54,8 @@ l'historique, les modèles et le chiffrement de bout en bout.
   enregistré ; les modèles fonctionnent. Un fichier déjà déposé dans le Drive s'ouvre
   dans une app Craft par clic droit → *Ouvrir dans …* ou par le menu *Fichier* de la
   visionneuse : les fichiers de CryptPad sont immuables, on obtient une copie
-  modifiable et l'original reste intact.
+  modifiable et l'original reste intact. Un PDF ouvert d'un double-clic s'affiche
+  directement dans PdfCraft ; y enregistrer crée une copie dans le Drive.
 
 Seuls deux fichiers de CryptPad changent : le script d'amorçage de
 `www/{doc,sheet,presentation}/index.html` et de `inner.html` pointe vers
