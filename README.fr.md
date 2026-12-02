@@ -48,8 +48,10 @@ l'historique, les modèles et le chiffrement de bout en bout.
   (WordCraft et DeckCraft démarrent en mode lecture).
 - **Fonctions du Drive** : *Importer* (`.docx`, `.doc`, `.odt`, `.xlsx`, `.ods`,
   `.csv`, `.pptx`, `.ppt`…), *Exporter* et *Télécharger* rendent le fichier
-  enregistré ; les modèles et « ouvrir avec » depuis un fichier déposé créent un
-  document à partir de ce fichier.
+  enregistré ; les modèles fonctionnent. Un fichier déjà déposé dans le Drive s'ouvre
+  dans une app Craft par clic droit → *Ouvrir dans …* ou par le menu *Fichier* de la
+  visionneuse : les fichiers de CryptPad sont immuables, on obtient une copie
+  modifiable et l'original reste intact.
 
 Seuls deux fichiers de CryptPad changent : le script d'amorçage de
 `www/{doc,sheet,presentation}/index.html` et de `inner.html` pointe vers

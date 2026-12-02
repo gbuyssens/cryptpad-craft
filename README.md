@@ -45,8 +45,10 @@ encryption.
 - **Read-only links** open the document without the ability to save (WordCraft and
   DeckCraft start in their reading views).
 - **Drive features**: *Import* (`.docx`, `.doc`, `.odt`, `.xlsx`, `.ods`, `.csv`,
-  `.pptx`, `.ppt`…), *Export* and *Download* return the stored file; templates and
-  "open with" from an uploaded file create a document from that file.
+  `.pptx`, `.ppt`…), *Export* and *Download* return the stored file; templates work.
+  A file already uploaded to the Drive opens in a Craft app with right-click → *Open in …*
+  or from the file viewer's *File* menu: CryptPad files are immutable, so this creates an
+  editable copy and leaves the original untouched.
 
 Only two of CryptPad's files change: the boot script of `www/{doc,sheet,presentation}/index.html`
 and `inner.html` is pointed at the integration. The outer boot script is CryptPad's generic one

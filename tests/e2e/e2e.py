@@ -24,7 +24,7 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1].rstrip("/")
 OUT = sys.argv[2]
-TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft"]
+TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft", "ouvrir"]
 SANDBOX = BASE.replace(":3000", ":3001")
 CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft", "pdfcraft": "pdfcraft"}
 TEXT = {"doc": "Bonjour CryptPad", "sheet": "Bonjour CryptPad", "presentation": "Bonjour CryptPad", "pdfcraft": "Bonjour CryptPad"}
@@ -316,6 +316,99 @@ async def run_pdf(ctx, page):
     note("pdfcraft : export du Drive", exp.get("pdf") is True, **exp)
 
 
+async def run_open_with(ctx, page):
+    """Un PDF déposé dans le Drive s'ouvre dans PdfCraft (menu du Drive et visionneuse)."""
+    typ = "pdfcraft"
+    await page.goto(f"{BASE}/{typ}/")
+    fr = await inner(page, typ)
+    create = fr.locator(".cp-creation-create button").first
+    try:
+        await create.wait_for(state="visible", timeout=30000)
+        await create.click()
+    except Exception:  # noqa: BLE001
+        pass
+    fr = await inner(page, typ)
+    await wait_app(fr)
+    b64 = base64.b64encode(mini_pdf("Ancien PDF du Drive")).decode()
+    # Dépôt dans le Drive, comme un glisser-déposer (fichier rangé à la racine)
+    href = await fr.evaluate("""(b64) => new Promise((resolve) => {
+        const bin = atob(b64); const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) { u[i] = bin.charCodeAt(i); }
+        const common = APP.framework._.sfCommon;
+        const fm = common.createFileManager({ noHandlers: true,
+            onUploaded: (ev, data) => { if (ev && ev.callback) { ev.callback(data); } } });
+        const blob = new Blob([u], { type: 'application/pdf' }); blob.name = 'ancien.pdf';
+        fm.handleFile(blob, { callback: (data) => resolve(data && data.url) }, { name: 'ancien.pdf', owned: true });
+    })""", b64)
+    note("ouvrir avec : PDF déposé dans le Drive", bool(href), href=(href or "")[:30])
+    await asyncio.sleep(3)
+
+    # Visionneuse : entrée « Ouvrir dans PDF »
+    await page.goto(f"{BASE}{href}")
+    viewer = None
+    for _ in range(60):
+        viewer = next((f for f in page.frames if "/file/inner.html" in f.url), None)
+        if viewer:
+            break
+        await asyncio.sleep(0.5)
+    entry = viewer.locator(".cp-toolbar-icon-craftopen-pdfcraft")
+    try:
+        await entry.first.wait_for(state="attached", timeout=60000)
+        vu = True
+    except Exception:  # noqa: BLE001
+        vu = False
+    note("ouvrir avec : entrée dans la visionneuse", vu)
+    await page.screenshot(path=f"{OUT}/ouvrir-avec-1-visionneuse.png")
+
+    # Drive : clic droit sur le fichier, « Ouvrir dans PDF »
+    await page.goto(f"{BASE}/drive/")
+    drv = None
+    for _ in range(60):
+        drv = next((f for f in page.frames if "/drive/inner.html" in f.url), None)
+        if drv:
+            break
+        await asyncio.sleep(0.5)
+    item = drv.locator(".cp-app-drive-element-row, .cp-app-drive-element").filter(has_text="ancien.pdf").first
+    await item.wait_for(state="visible", timeout=60000)
+    await item.click(button="right")
+    menu = drv.locator("a.cp-app-drive-context-openinpdfcraft").first
+    try:
+        await menu.wait_for(state="visible", timeout=10000)
+        visible = True
+    except Exception:  # noqa: BLE001
+        visible = False
+    autres = await drv.evaluate("() => [...document.querySelectorAll('.cp-contextmenu a.dropdown-item')].filter(a => a.offsetParent).map(a => a.className.replace(/.*context-([a-z]+).*/, '$1'))")
+    note("ouvrir avec : entrée « Ouvrir dans PDF » au clic droit", visible, visibles=autres)
+    await page.screenshot(path=f"{OUT}/ouvrir-avec-2-menu.png")
+    if not visible:
+        return
+    async with ctx.expect_page() as info:
+        await menu.click()
+    newp = await info.value
+    fr2 = await inner(newp, typ)
+    # CryptPad propose son écran de création (propriétaire, mot de passe…), comme pour .docx
+    create2 = fr2.locator(".cp-creation-create button").first
+    try:
+        await create2.wait_for(state="visible", timeout=20000)
+        await create2.click()
+    except Exception:  # noqa: BLE001
+        pass
+    fr2 = await inner(newp, typ)
+    try:
+        await wait_rev(fr2, 1, timeout=120)
+    except Exception:
+        etat = await fr2.evaluate("""() => JSON.stringify({ready: window.APP && APP.appReady, key: window.APP && APP.loadedKey,
+            from: window.APP && APP.framework && APP.framework._.cpNfInner.metadataMgr.getPrivateData().fromFileData,
+            bandeau: (document.getElementById('cp-app-craft-banner') || {}).textContent}).slice(0, 600)""")
+        await newp.screenshot(path=f"{OUT}/ouvrir-avec-3-echec.png")
+        note("ouvrir avec : nouveau document PDF dont la version 1 est le fichier", False, etat=etat)
+        return
+    v1 = await fr2.evaluate("() => ({name: APP.content.craft.name, rev: APP.content.craft.rev, pdf: APP.currentBytes ? String.fromCharCode.apply(null, APP.currentBytes.slice(0, 5)) : null})")
+    note("ouvrir avec : nouveau document PDF dont la version 1 est le fichier", v1["rev"] == 1 and v1["pdf"] == "%PDF-", **v1)
+    await newp.screenshot(path=f"{OUT}/ouvrir-avec-3-pdfcraft.png")
+    await newp.close()
+
+
 async def main():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"])
@@ -339,6 +432,8 @@ async def main():
                 try:
                     if typ == "pdfcraft":
                         await run_pdf(ctx, page)
+                    elif typ == "ouvrir":
+                        await run_open_with(ctx, page)
                     else:
                         await run_type(ctx, page, typ)
                 except Exception as exc:  # noqa: BLE001

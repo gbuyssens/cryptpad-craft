@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-02
+
+- "Open in …" for files already uploaded to the Drive: one right-click entry per Craft app,
+  shown according to the formats it accepts, and the same entries in the file viewer's File
+  menu (also for Document, Spreadsheet and Presentation). The new document takes the file as
+  its first version; the original file is untouched.
+- End-to-end test: 32/32 (including upload → right-click → new document).
+
 ## 0.2.0 — 2026-12-02
 
 - Any Craft app with the host bridge can become a CryptPad document type: describe it in

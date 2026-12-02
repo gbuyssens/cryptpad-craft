@@ -82,6 +82,21 @@ write('www/common/craft/types.js',
     '// Généré au build par craft/register-types.js depuis craft/types.json : ne pas modifier.\n' +
     `define([], function () {\n    return ${JSON.stringify(client, null, 4).replace(/\n/g, '\n    ')};\n});\n`);
 
+// 1b. Visionneuse de fichiers : « Ouvrir dans … » (tous les types Craft, y compris
+//    Document, Tableur et Présentation) dans son menu Fichier
+replaceOnce('www/file/inner.js', "                    toolbar.$file.show();\n",
+    "                    toolbar.$file.show();\n" +
+    "                    // cryptpad-craft : ouvrir ce fichier dans une app Craft\n" +
+    "                    require(['/common/craft/open-with.js'], function (OpenWith) {\n" +
+    "                        OpenWith.addViewerEntries(common, toolbar, UIElements, {\n" +
+    "                            title: metadata.name,\n" +
+    "                            fileType: metadata.type,\n" +
+    "                            href: '/file/#' + priv.filehash,\n" +
+    "                            password: priv.password,\n" +
+    "                            channel: hexFileName\n" +
+    "                        });\n" +
+    "                    });\n");
+
 const extra = types.filter((t) => !t.builtin);
 if (!extra.length) {
     console.log('register-types : aucun nouveau type');
@@ -142,5 +157,68 @@ replaceOnce('www/common/common-icons.js', '"presentation": "cp-file-oo-presentat
 replaceOnce('www/common/sframe-common-outer.js',
     "var isOO = ['sheet', 'doc', 'presentation'].indexOf(parsed.type) !== -1;",
     `var isOO = ['sheet', 'doc', 'presentation', ${q(names)}].indexOf(parsed.type) !== -1;`);
+
+// 7. Drive : « Ouvrir dans … » sur un fichier déposé, comme « Ouvrir dans Document »
+//    pour un .docx (même fonction openInApp : nouveau document créé depuis le fichier)
+const MIME = {
+    pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+    gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', psd: 'image/vnd.adobe.photoshop',
+    mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska',
+    mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', flac: 'audio/flac',
+    dxf: 'image/vnd.dxf', dwg: 'image/vnd.dwg'
+};
+const DRIVE = 'www/common/drive-ui.js';
+let drive = read(DRIVE);
+const must = (from, label) => { if (!drive.includes(from)) { fail(`motif introuvable dans ${DRIVE} (${label})`); } };
+
+// 7a. Éléments de menu
+const menuAnchor = "getOpenIn('presentation'))) : undefined,\n";
+must(menuAnchor, 'menu');
+drive = drive.replace(menuAnchor, menuAnchor + extra.map((t) =>
+    `                isAppEnabled('${t.type}') ? h('li', UI.setHTML(h('a.cp-app-drive-context-openin${t.type}.dropdown-item', {\n` +
+    `                    'tabindex': '-1',\n` +
+    `                }, [Icons.get('select')]), getOpenIn('${t.type}'))) : undefined,\n`).join(''));
+
+// 7b. Masqué partout où « Présentation » l'est, sauf la règle propre aux fichiers
+//     .pptx, remplacée pour nos types par une règle sur les formats acceptés.
+const pptRule = "                        if (!metadata || !Util.isPresentation(metadata.fileType, metadata.title)\n" +
+                "                            || !priv.supportsWasm) {\n" +
+                "                            hide.push('openinpresentation');\n" +
+                "                        }\n";
+must(pptRule, 'règle des fichiers de présentation');
+const MARK = '/*CRAFT_PPT_RULE*/';
+drive = drive.replace(pptRule, MARK);
+const hidePpt = "hide.push('openinpresentation');";
+if (drive.split(hidePpt).length - 1 < 3) { fail(`${DRIVE} : moins de règles de masquage que prévu`); }
+drive = drive.split(hidePpt).join(hidePpt + extra.map((t) => ` hide.push('openin${t.type}');`).join(''));
+drive = drive.replace(MARK, pptRule + extra.map((t) => {
+    const mimes = t.imports.map((e) => MIME[e]).filter(Boolean);
+    return `                        // cryptpad-craft : ${t.appLabel}\n` +
+        `                        if (!metadata || !(function (m) {\n` +
+        `                            var n = String(m.filename || m.title || '').toLowerCase();\n` +
+        `                            return ${JSON.stringify(t.imports)}.some(function (e) { return n.slice(-(e.length + 1)) === '.' + e; })\n` +
+        `                                || ${JSON.stringify(mimes)}.indexOf(m.fileType) !== -1;\n` +
+        `                        })(metadata)) {\n` +
+        `                            hide.push('openin${t.type}');\n` +
+        `                        }\n`;
+}).join(''));
+
+// 7c. Listes des entrées affichées (arborescence et contenu)
+const showAnchor = "'openindoc', 'openinpresentation',";
+if (drive.split(showAnchor).length - 1 < 2) { fail(`${DRIVE} : listes d'entrées introuvables`); }
+drive = drive.split(showAnchor).join(showAnchor + extra.map((t) => ` 'openin${t.type}',`).join(''));
+
+// 7d. Clic
+const clickAnchor = "            else if ($this.hasClass('cp-app-drive-context-openinpresentation')) {\n" +
+                    "                if (paths.length !== 1) { return; }\n" +
+                    "                openInApp(paths, 'presentation');\n" +
+                    "            }\n";
+must(clickAnchor, 'clic');
+drive = drive.replace(clickAnchor, clickAnchor + extra.map((t) =>
+    `            else if ($this.hasClass('cp-app-drive-context-openin${t.type}')) {\n` +
+    `                if (paths.length !== 1) { return; }\n` +
+    `                openInApp(paths, '${t.type}');\n` +
+    `            }\n`).join(''));
+write(DRIVE, drive);
 
 console.log(`register-types : ${names.join(', ')} déclarés`);
