@@ -1,0 +1,279 @@
+"""Test de bout en bout de l'intégration Craft dans une instance CryptPad jetable.
+
+Pour chaque type (doc, sheet, presentation) :
+  1. création du pad : la version 1 (vierge, au format natif) doit apparaître ;
+  2. saisie par l'API de l'app, enregistrement : version 2 ;
+  3. rechargement : le fichier rechargé (déchiffré depuis le serveur) contient
+     le texte saisi ;
+  4. second onglet : il suit une nouvelle version enregistrée par le premier ;
+     modifié localement, il affiche le bandeau au lieu d'écraser son travail ;
+  5. lien en lecture seule : ouverture sans possibilité d'enregistrer ;
+  6. export (celui du Drive) : rend le fichier de la dernière version.
+
+Usage (navigateur dans l'espace réseau du conteneur CryptPad) :
+    python3 e2e.py http://localhost:3000 /sortie [doc,sheet,presentation]
+"""
+import asyncio
+import json
+import secrets
+import sys
+import time
+
+from playwright.async_api import async_playwright
+
+BASE = sys.argv[1].rstrip("/")
+OUT = sys.argv[2]
+TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation"]
+SANDBOX = BASE.replace(":3000", ":3001")
+CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft"}
+TEXT = {"doc": "Bonjour CryptPad", "sheet": "Bonjour CryptPad", "presentation": "Bonjour CryptPad"}
+
+rapport = {"etapes": [], "console": []}
+
+
+def note(etape, ok, **info):
+    rapport["etapes"].append({"etape": etape, "ok": bool(ok), **info})
+    print(("OK  " if ok else "ÉCHEC ") + etape, json.dumps(info, ensure_ascii=False)[:300], flush=True)
+
+
+async def inner(page, typ, timeout=90):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        for f in page.frames:
+            if f.url.startswith(f"{SANDBOX}/{typ}/inner.html"):
+                return f
+        await asyncio.sleep(0.5)
+    raise TimeoutError(f"cadre interne {typ}")
+
+
+async def craft(frame, typ, cmd, params=None):
+    return await frame.evaluate(
+        """([app, cmd, params]) => document.getElementById('cp-app-craft-frame')
+              .contentWindow[app].execute(cmd, params)""",
+        [CRAFT[typ], cmd, params or {}],
+    )
+
+
+async def rev(frame):
+    return await frame.evaluate("() => (window.APP && APP.content && APP.content.craft && APP.content.craft.rev) || 0")
+
+
+async def wait_rev(frame, minimum, timeout=120):
+    await frame.wait_for_function(
+        "(m) => window.APP && APP.content && APP.content.craft && APP.content.craft.rev >= m && !APP.committing",
+        arg=minimum, timeout=timeout * 1000,
+    )
+
+
+async def wait_app(frame, timeout=180):
+    await frame.wait_for_function("() => window.APP && APP.appReady", timeout=timeout * 1000)
+
+
+async def file_contains(frame, text):
+    """Cherche le texte dans les XML de l'archive actuellement affichée."""
+    return await frame.evaluate(
+        """(text) => new Promise((resolve) => {
+            require(['/components/jszip/dist/jszip.min.js'], (JSZip) => {
+                JSZip.loadAsync(APP.currentBytes).then(async (z) => {
+                    const names = Object.keys(z.files).filter(n => n.endsWith('.xml') || n.endsWith('.json'));
+                    for (const n of names) {
+                        const s = await z.file(n).async('string');
+                        if (s.includes(text)) { return resolve(n); }
+                    }
+                    resolve(false);
+                }, (e) => resolve('ERR ' + e));
+            });
+        })""",
+        text,
+    )
+
+
+async def register(page):
+    user = "essai" + secrets.token_hex(3)
+    pw = secrets.token_urlsafe(18)
+    await page.goto(f"{BASE}/register/")
+    await page.fill("#username", user)
+    await page.fill("#password", pw)
+    await page.fill("#password-confirm", pw)
+    if await page.locator("#accept-terms").count():
+        await page.check("#accept-terms")
+    await page.click("button#register")
+    ok = page.locator("button.ok").last
+    await ok.wait_for(state="visible", timeout=30000)
+    t0 = time.time()
+    while not await ok.is_enabled() and time.time() - t0 < 30:
+        await asyncio.sleep(0.5)
+    await ok.click()
+    await page.wait_for_url("**/drive/**", timeout=180000)
+    note("inscription", True, utilisateur=user)
+
+
+async def run_type(ctx, page, typ):
+    await page.goto(f"{BASE}/{typ}/")
+    fr = await inner(page, typ)
+    create = fr.locator(".cp-creation-create button").first
+    try:
+        await create.wait_for(state="visible", timeout=30000)
+        await create.click()
+    except Exception:  # noqa: BLE001 - pas d'écran de création
+        pass
+    fr = await inner(page, typ)
+    await wait_rev(fr, 1, timeout=int(sys.argv[4]) if len(sys.argv) > 4 else 240)
+    v1 = await fr.evaluate("() => ({name: APP.content.craft.name, n: Object.keys(APP.content.hashes).length, by: APP.content.craft.savedBy})")
+    note(f"{typ} : version 1 créée", v1["n"] == 1, **v1)
+    url = page.url
+    await page.screenshot(path=f"{OUT}/{typ}-1-creation.png")
+
+    # Saisie puis enregistrement
+    if typ == "doc":
+        await craft(fr, typ, "text.insert", {"text": TEXT[typ]})
+    elif typ == "sheet":
+        await craft(fr, typ, "cell.set", {"cell": "A1", "input": TEXT[typ]})
+    else:
+        await craft(fr, typ, "shape.insert", {"preset": "roundRect", "rect": [80, 80, 360, 120], "text": TEXT[typ]})
+    await asyncio.sleep(1)
+    dirty = await fr.evaluate("() => APP.dirty")
+    await craft(fr, typ, "file.save")
+    await wait_rev(fr, 2)
+    v2 = await fr.evaluate("() => ({name: APP.content.craft.name, rev: APP.content.craft.rev, status: document.querySelector('.cp-app-craft-status') && document.querySelector('.cp-app-craft-status').textContent})")
+    note(f"{typ} : saisie enregistrée (version 2)", v2["rev"] == 2, sale_avant=dirty, **v2)
+    await page.screenshot(path=f"{OUT}/{typ}-2-saisie.png")
+
+    # Rechargement complet : le fichier vient du serveur, déchiffré
+    await page.goto("about:blank")
+    await page.goto(url)
+    fr = await inner(page, typ)
+    await wait_app(fr)
+    await asyncio.sleep(2)
+    found = await file_contains(fr, TEXT[typ])
+    note(f"{typ} : texte retrouvé après rechargement", bool(found) and not str(found).startswith("ERR"), dans=found)
+    await page.screenshot(path=f"{OUT}/{typ}-3-recharge.png")
+
+    # Second onglet : suit les versions du premier
+    page2 = await ctx.new_page()
+    await page2.goto(url)
+    fr2 = await inner(page2, typ)
+    await wait_app(fr2)
+    k_before = await fr2.evaluate("() => APP.loadedKey")
+    if typ == "doc":
+        await craft(fr, typ, "text.insert", {"text": " suite"})
+    elif typ == "sheet":
+        await craft(fr, typ, "cell.set", {"cell": "A2", "input": "suite"})
+    else:
+        await craft(fr, typ, "slide.new", {"title": "Suite"})
+    await craft(fr, typ, "file.save")
+    await wait_rev(fr, 3)
+    k_new = await fr.evaluate("() => APP.loadedKey")
+    try:
+        await fr2.wait_for_function("(k) => APP.loadedKey === k && APP.appReady", arg=k_new, timeout=90000)
+        suivi = True
+    except Exception:  # noqa: BLE001
+        suivi = False
+    note(f"{typ} : le second onglet charge la nouvelle version", suivi and k_before != k_new)
+
+    # Conflit : l'onglet 2 a des modifications, l'onglet 1 enregistre
+    if typ == "doc":
+        await craft(fr2, typ, "text.insert", {"text": " local"})
+    elif typ == "sheet":
+        await craft(fr2, typ, "cell.set", {"cell": "B1", "input": "local"})
+    else:
+        await craft(fr2, typ, "slide.new", {"title": "Local"})
+    try:
+        await fr2.wait_for_function("() => APP.dirty", timeout=15000)
+        sale = True
+    except Exception:  # noqa: BLE001
+        sale = False
+    k2_avant = await fr2.evaluate("() => APP.loadedKey")
+    if typ == "doc":
+        await craft(fr, typ, "text.insert", {"text": " encore"})
+    elif typ == "sheet":
+        await craft(fr, typ, "cell.set", {"cell": "A3", "input": "encore"})
+    else:
+        await craft(fr, typ, "slide.new", {"title": "Encore"})
+    await craft(fr, typ, "file.save")
+    await wait_rev(fr, 4)
+    await asyncio.sleep(4)
+    banniere = await fr2.evaluate("() => { const b = document.getElementById('cp-app-craft-banner'); return b && getComputedStyle(b).display !== 'none' ? b.textContent : null; }")
+    k2_apres = await fr2.evaluate("() => APP.loadedKey")
+    note(f"{typ} : modifié localement, le second onglet garde son travail et prévient",
+         sale and banniere is not None and k2_avant == k2_apres, sale=sale, bandeau=(banniere or "")[:120])
+    await page2.screenshot(path=f"{OUT}/{typ}-4-conflit.png")
+    await page2.close()
+
+    # Lecture seule
+    ro_href = await fr.evaluate("""() => new Promise((res) => APP.framework._.sfCommon.getPadAttribute('roHref',
+        (err, val) => res(err ? null : val)))""")
+    if ro_href:
+        page3 = await ctx.new_page()
+        await page3.goto(f"{BASE}{ro_href}")
+        fr3 = await inner(page3, typ)
+        await wait_app(fr3)
+        ro = await fr3.evaluate("() => ({ro: APP.framework.isReadOnly(), status: document.querySelector('.cp-app-craft-status').textContent, rev: APP.content.craft.rev})")
+        note(f"{typ} : lien en lecture seule", ro["ro"] is True, **ro)
+        await page3.screenshot(path=f"{OUT}/{typ}-5-lecture.png")
+        await page3.close()
+    else:
+        note(f"{typ} : lien en lecture seule", False, raison="roHref introuvable")
+
+    # Export du Drive (export.js)
+    exp = await fr.evaluate(
+        """(typ) => new Promise((resolve) => {
+            require(['/' + typ + '/export.js'], (E) => {
+                E.main(APP.content, (blob, ext) => {
+                    if (!blob || !blob.arrayBuffer) { return resolve({vide: true}); }
+                    blob.arrayBuffer().then((ab) => {
+                        const u = new Uint8Array(ab);
+                        resolve({taille: u.length, ext: ext, zip: u[0] === 0x50 && u[1] === 0x4b});
+                    });
+                });
+            });
+        })""",
+        typ,
+    )
+    note(f"{typ} : export du Drive", exp.get("zip") is True, **exp)
+
+
+async def main():
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"])
+        ctx = await browser.new_context(viewport={"width": 1400, "height": 900}, locale="fr-FR", accept_downloads=True)
+
+        def on_console(msg):
+            if msg.type in ("error", "warning") or "CRAFT" in msg.text:
+                rapport["console"].append(f"[{msg.type}] {msg.text[:400]}")
+
+        def on_pageerror(err):
+            rapport["console"].append(f"[pageerror] {str(err)[:600]}")
+
+        def hook(p):
+            p.on("console", on_console)
+            p.on("pageerror", on_pageerror)
+        ctx.on("page", hook)
+        page = await ctx.new_page()
+        try:
+            await register(page)
+            for typ in TYPES:
+                try:
+                    await run_type(ctx, page, typ)
+                except Exception as exc:  # noqa: BLE001
+                    etat = None
+                    try:
+                        fr = await inner(page, typ, timeout=5)
+                        etat = await fr.evaluate("""() => window.APP ? JSON.stringify({
+                            appReady: APP.appReady, loadedKey: APP.loadedKey, started: APP.started,
+                            committing: APP.committing, dirty: APP.dirty, currentName: APP.currentName,
+                            content: APP.content, frameSrc: document.getElementById('cp-app-craft-frame') && document.getElementById('cp-app-craft-frame').src
+                        }).slice(0, 1500) : 'pas de APP'""")
+                    except Exception as exc2:  # noqa: BLE001
+                        etat = repr(exc2)[:200]
+                    note(f"{typ} : exception", False, erreur=repr(exc)[:400], etat=etat)
+                    await page.screenshot(path=f"{OUT}/{typ}-exception.png")
+        finally:
+            with open(f"{OUT}/rapport-e2e.json", "w") as fh:
+                json.dump(rapport, fh, indent=1, ensure_ascii=False)
+            await browser.close()
+    ok = sum(1 for e in rapport["etapes"] if e["ok"])
+    print(f"\n{ok}/{len(rapport['etapes'])} étapes réussies")
+
+
+asyncio.run(main())

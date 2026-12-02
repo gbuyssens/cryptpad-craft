@@ -1,0 +1,143 @@
+# cryptpad-craft
+
+**Les apps Document, Tableur et Présentation de CryptPad, propulsées par
+[WordCraft](https://github.com/storytold/wordcraft),
+[GridCraft](https://github.com/storytold/gridcraft) et
+[DeckCraft](https://github.com/storytold/deckcraft) d'ArtCraft au lieu d'OnlyOffice.**
+
+*[English version](README.md)*
+
+CryptPad fournit sa suite bureautique par OnlyOffice : lourd à installer, et
+optionnel depuis 2024. Les apps Craft sont des éditeurs bureautiques libres, écrits
+en Rust, qui tournent dans le navigateur en WebAssembly et lisent et écrivent
+nativement le `.docx`, le `.xlsx` et le `.pptx`. Ce projet les branche dans
+CryptPad : les trois entrées bureautiques du Drive ouvrent un éditeur Craft, et tout
+le reste reste CryptPad : le Drive, le partage, les droits, les mots de passe,
+l'historique, les modèles et le chiffrement de bout en bout.
+
+| App CryptPad | Éditeur | Enregistré en |
+|---|---|---|
+| Document | WordCraft | `.docx` (aussi `.odt`, `.rtf`) |
+| Tableur | GridCraft | `.xlsx` |
+| Présentation | DeckCraft | `.pptx` (ou `.deckcraft`, le format propre de DeckCraft) |
+
+## Fonctionnement
+
+- **Stockage chiffré de bout en bout.** Un pad ne contient qu'un petit JSON. Chaque
+  enregistrement est un fichier bureautique complet, chiffré dans le navigateur et
+  déposé comme blob *lié* au pad, exactement comme les points de contrôle
+  d'OnlyOffice. Les 10 dernières versions sont conservées. Le serveur ne voit que
+  des blobs chiffrés.
+- **Même structure de données qu'OnlyOffice** (`content.hashes`) : les outils de
+  CryptPad continuent de fonctionner (changement de mot de passe, purge de
+  l'historique, suppression du pad et de ses fichiers, décompte du stockage).
+- **L'éditeur** tourne dans une iframe de même origine, dans le bac à sable de
+  CryptPad, par le pont hôte des apps Craft (`?host=parent`) : l'app ouvre le
+  fichier qu'on lui donne et rend chaque fichier qu'elle enregistre.
+- **Enregistrement.** Ctrl+S dans l'éditeur crée une version. Un document modifié est
+  enregistré automatiquement au bout d'une minute, et quand l'onglet passe en
+  arrière-plan. Les exports (PDF, PNG, CSV…) sont téléchargés, jamais enregistrés
+  comme versions.
+- **À plusieurs.** CryptPad affiche qui est dans le document. Quand quelqu'un
+  enregistre, les autres reçoivent aussitôt la nouvelle version, ou, s'ils ont des
+  modifications non enregistrées, un bandeau au lieu de perdre leur travail. **Il n'y
+  a pas de coédition en temps réel** : les apps Craft ne l'ont pas. Le dernier
+  enregistrement gagne ; la version précédente reste dans l'historique.
+- **Les liens en lecture seule** ouvrent le document sans pouvoir enregistrer
+  (WordCraft et DeckCraft démarrent en mode lecture).
+- **Fonctions du Drive** : *Importer* (`.docx`, `.doc`, `.odt`, `.xlsx`, `.ods`,
+  `.csv`, `.pptx`, `.ppt`…), *Exporter* et *Télécharger* rendent le fichier
+  enregistré ; les modèles et « ouvrir avec » depuis un fichier déposé créent un
+  document à partir de ce fichier.
+
+Seuls deux fichiers de CryptPad changent : le script d'amorçage de
+`www/{doc,sheet,presentation}/index.html` et de `inner.html` pointe vers
+l'intégration. L'amorçage « outer » est celui des apps génériques de CryptPad, plus un
+attribut de pad, `linked` : sans lui, le worker de CryptPad relit ces trois types de pads au
+moment de les ranger dans le Drive (il y cherche un canal OnlyOffice) et referme au passage le
+canal temps réel de l'éditeur, si bien que rien ne serait jamais enregistré. La construction échoue si ces lignes changent en amont, plutôt que de
+produire une instance qui chargerait OnlyOffice sans rien dire.
+
+## Installation
+
+Prérequis : une instance CryptPad lancée avec Docker (image officielle), et des
+navigateurs avec WebGL2 ou WebGPU.
+
+1. Construire l'image (elle télécharge les builds web des apps Craft depuis leurs
+   releases GitHub et vérifie leur SHA-256) :
+
+   ```sh
+   git clone https://github.com/<vous>/cryptpad-craft
+   cd cryptpad-craft
+   docker build --build-arg CRYPTPAD_VERSION=2026.10.0 -t cryptpad-craft:2026.10.0 .
+   ```
+
+   La construction affiche la version d'OnlyOffice attendue par CryptPad, par
+   exemple `CryptPad attend onlyOffice.availableVersions = ['v9']`.
+
+2. Dans `config/config.js` de l'instance, ajouter :
+
+   ```js
+   onlyOffice: { availableVersions: ['v9'] },
+   ```
+
+   CryptPad n'affiche Document, Tableur et Présentation que si le serveur annonce
+   cette version. Rien d'OnlyOffice n'est installé ni chargé.
+
+3. Remplacer `cryptpad/cryptpad:version-2026.10.0` par `cryptpad-craft:2026.10.0`
+   dans le `docker-compose.yml`, puis redémarrer.
+
+Si votre image ajoute ses propres couches (un plugin SSO, par exemple), faites-les
+partir de `FROM cryptpad-craft:<version>`.
+
+### Derrière un mandataire inverse
+
+Rien à faire. Les apps Craft sont servies par CryptPad sous
+`/common/onlyoffice/craft/`, un chemin qui reçoit déjà la CSP « office » de CryptPad
+(`unsafe-eval` est nécessaire pour compiler le WebAssembly). Les `.wasm` sont
+précompressés (Brotli et gzip) : laisser passer `Accept-Encoding` et ne pas
+recompresser les réponses déjà encodées. Le `.wasm` de WordCraft pèse environ 70 Mo,
+15 Mo compressé, puis il est gardé en cache par le navigateur.
+
+## Mise à jour
+
+- **Apps Craft** : modifier `craft/versions.txt` (version et SHA-256 de
+  `<app>-web-<version>.zip`, publié dans le `SHA256SUMS.txt` de chaque release),
+  reconstruire.
+- **CryptPad** : reconstruire avec le nouveau `CRYPTPAD_VERSION`, lancer les tests,
+  vérifier la valeur affichée pour `onlyOffice.availableVersions`.
+
+## Tests
+
+`tests/e2e/lancer.sh <image>` démarre un CryptPad jetable sans accès réseau, inscrit
+un compte de test et vérifie, pour chacune des trois apps, dans Chromium headless :
+création de la version 1, saisie et enregistrement, rechargement (le fichier
+rechargé contient le texte), second onglet qui suit une nouvelle version, bandeau de
+conflit, lien en lecture seule et export du Drive. Captures et rapport JSON dans
+`tests/e2e/sortie/`.
+
+`tests/sonde/` est une page hôte minimale pour observer le pont hôte des apps Craft
+hors de CryptPad.
+
+## Limites
+
+- Les apps Craft sont en **alpha**. Gardez des sauvegardes ; vérifiez les documents
+  complexes.
+- Pas de coédition en temps réel (voir plus haut). Pas de commentaires partagés par
+  CryptPad : commentaires et suivi des modifications vivent dans le fichier
+  bureautique.
+- Les documents créés avec OnlyOffice ne peuvent pas être ouverts (un message le dit).
+- Une version est un fichier complet : une très grosse présentation consomme du
+  stockage à chaque enregistrement. Le `maxUploadSize` de CryptPad limite la taille
+  d'un document.
+
+## Licence et remerciements
+
+- Ce projet : **AGPL-3.0-or-later**, comme CryptPad.
+- [CryptPad](https://github.com/cryptpad/cryptpad), XWiki SAS et contributeurs, AGPL-3.0.
+- [WordCraft](https://github.com/storytold/wordcraft),
+  [GridCraft](https://github.com/storytold/gridcraft),
+  [DeckCraft](https://github.com/storytold/deckcraft) : l'équipe ArtCraft, MIT ou
+  Apache-2.0. Ils sont téléchargés à la construction depuis leurs releases
+  officielles, pas redistribués ici ; leurs licences et notices restent à côté de
+  chaque app.

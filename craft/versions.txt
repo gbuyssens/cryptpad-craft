@@ -1,0 +1,5 @@
+# Builds web publiés par ArtCraft (https://github.com/storytold), vérifiés par SHA-256.
+# app        version  sha256 de <app>-web-<version>.zip
+wordcraft    0.19.1   4124c4979e85619f00c12129b87164c841befeffafd752ab07cfe6ddc02a051a
+gridcraft    0.20.0   0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e
+deckcraft    0.20.0   43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551

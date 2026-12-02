@@ -1,0 +1,119 @@
+/*
+ * SPDX-FileCopyrightText: 2026 cryptpad-craft contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+@import (reference) "../../customize/src/less2/include/framework.less";
+
+body.cp-app-craft {
+    display: flex;
+    flex-flow: column;
+
+    &.cp-app-sheet {
+        .framework_main(
+            @bg-color: @colortheme_apps[sheet],
+        );
+    }
+    &.cp-app-doc {
+        .framework_main(
+            @bg-color: @colortheme_apps[doc],
+        );
+    }
+    &.cp-app-presentation {
+        .framework_main(
+            @bg-color: @colortheme_apps[presentation],
+        );
+    }
+
+    // La file d'envoi des fichiers ne concerne pas l'utilisateur ici
+    #cp-fileupload {
+        display: none !important;
+    }
+
+    #cp-app-craft-editor {
+        flex: 1;
+        display: flex;
+        flex-flow: column;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .cp-app-craft-stage {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+    }
+
+    #cp-app-craft-frame {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+        background: #e6e6e6;
+    }
+
+    #cp-app-craft-loading {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-flow: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background: #e6e6e6;
+        color: #444;
+        font-size: 14px;
+    }
+
+    .cp-app-craft-spinner {
+        width: 28px;
+        height: 28px;
+        border: 3px solid rgba(0, 0, 0, 0.15);
+        border-top-color: rgba(0, 0, 0, 0.55);
+        border-radius: 50%;
+        animation: cp-app-craft-spin 0.9s linear infinite;
+    }
+
+    #cp-app-craft-banner {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 12px;
+        font-size: 13px;
+        background: #e8f0fe;
+        color: #1a2a4a;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+
+        &[data-level="warning"] { background: #fff4d6; color: #4a3800; }
+        &[data-level="error"] { background: #fde2e1; color: #5a1410; }
+
+        .cp-app-craft-banner-text { flex: 1; }
+        .btn { white-space: nowrap; }
+        .cp-app-craft-banner-close {
+            border: 0;
+            background: transparent;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            color: inherit;
+        }
+    }
+
+    .cp-app-craft-status {
+        align-self: center;
+        margin: 0 10px;
+        font-size: 12px;
+        opacity: 0.8;
+        white-space: nowrap;
+
+        &[data-state="dirty"]::before { content: "● "; color: #c77700; }
+        &[data-state="error"] { color: #b3261e; opacity: 1; }
+    }
+}
+
+@keyframes cp-app-craft-spin {
+    to { transform: rotate(360deg); }
+}

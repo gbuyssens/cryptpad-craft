@@ -1,0 +1,3 @@
+# Sorties des tests (captures, rapports, journaux)
+tests/e2e/sortie/
+__pycache__/
