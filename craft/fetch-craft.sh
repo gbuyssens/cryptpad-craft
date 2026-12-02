@@ -25,6 +25,16 @@ mkdir -p "$OUT"
 grep -v '^[[:space:]]*#' "$LIST" | while read -r app version sha; do
     [ -n "${app:-}" ] || continue
     echo ">> $app $version"
+    # Cache facultatif (CRAFT_CACHE) : une app déjà préparée pour cette version et
+    # cette empreinte est reprise telle quelle (le brotli niveau 11 est long).
+    cached="${CRAFT_CACHE:-}/$app-$version-$sha"
+    if [ -n "${CRAFT_CACHE:-}" ] && [ -f "$cached/index.html" ]; then
+        rm -rf "$OUT/$app"
+        cp -a "$cached" "$OUT/$app"
+        echo "$app $version" >> "$OUT/VERSIONS"
+        echo "   (cache)"
+        continue
+    fi
     zip="$WORK/$app.zip"
     url="https://github.com/storytold/$app/releases/download/v$version/$app-web-$version.zip"
     curl -fsSL --retry 3 -o "$zip" "$url"
@@ -56,6 +66,10 @@ grep -v '^[[:space:]]*#' "$LIST" | while read -r app version sha; do
         brotli -q 11 -k -f "$f"
     done
 
+    if [ -n "${CRAFT_CACHE:-}" ]; then
+        rm -rf "$cached"
+        cp -a "$dest" "$cached"
+    fi
     echo "$app $version" >> "$OUT/VERSIONS"
 done
 

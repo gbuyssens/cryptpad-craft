@@ -25,13 +25,14 @@ define([
     '/common/common-hash.js',
     '/common/common-interface.js',
     '/common/hyperscript.js',
+    '/common/common-ui-elements.js',
     '/customize/messages.js',
     '/common/craft/apps.js',
     '/common/craft/files.js',
     '/common/craft/i18n.js',
     '/components/file-saver/FileSaver.min.js',
     'less!/common/craft/app-craft.less',
-], function ($, Framework, Util, Hash, UI, h, Messages, Apps, Files, I18n, FileSaver) {
+], function ($, Framework, Util, Hash, UI, h, UIElements, Messages, Apps, Files, I18n, FileSaver) {
     var TYPE = window.location.pathname.split('/')[1];
     var DEF = Apps[TYPE];
     if (!DEF) { throw new Error('CRAFT_UNKNOWN_TYPE ' + TYPE); }
@@ -148,7 +149,8 @@ define([
         var p = new URLSearchParams();
         p.set('host', 'parent');
         p.set('author', userName());
-        showLoading(t('loading', [DEF.label]));
+        if (DEF.control) { p.set('control', ''); } // window.<app> n'existe qu'avec ?control
+        showLoading(t('loading', [DEF.appLabel]));
         // URL absolue : le cadre interne de CryptPad a un <base href> vers l'origine
         // principale, or l'app doit être servie par l'origine du bac à sable (la nôtre)
         // pour que le pont hôte, réservé à la même origine, fonctionne.
@@ -173,9 +175,13 @@ define([
         APP.afterReady = null;
         // Laisse à l'app le temps d'ouvrir le fichier reçu
         setTimeout(function () {
-            if (framework.isReadOnly()) {
-                if (TYPE === 'doc') { exec('view.readMode').catch(function () {}); }
-                if (TYPE === 'presentation') { exec('view.reading').catch(function () {}); }
+            if (framework.isReadOnly() && DEF.readView) {
+                exec(DEF.readView).catch(function () {});
+            }
+            if (sent && !APP.docReadySent) {
+                // Pour « détruire après lecture » : CryptPad attend que le document soit affiché
+                APP.docReadySent = true;
+                common.getSframeChannel().event('EV_OO_DOC_READY');
             }
             if (typeof(after) === 'function') { after(); }
         }, sent ? 800 : 300);
@@ -183,12 +189,12 @@ define([
 
     var scheduleAutosave = function () {
         clearTimeout(APP.autoTimer);
-        if (!APP.dirty || !canSave()) { return; }
+        if (!APP.dirty || !canSave() || !DEF.saveCmd) { return; }
         APP.autoTimer = setTimeout(function () { requestSave(); }, AUTOSAVE_MS);
     };
     var requestSave = function () {
-        if (!APP.dirty || !canSave() || !APP.appReady) { return; }
-        exec('file.save').catch(function (e) { console.warn('CRAFT_AUTOSAVE', e); });
+        if (!APP.dirty || !canSave() || !APP.appReady || !DEF.saveCmd) { return; }
+        exec(DEF.saveCmd).catch(function (e) { console.warn('CRAFT_AUTOSAVE', e); });
     };
 
     var onDirty = function (dirty) {
@@ -218,12 +224,16 @@ define([
             loadFrame({ name: name, bytes: bytes }, function () { commit(name, bytes); });
             return;
         }
-        commit(name, bytes);
+        commit(name, bytes).then(function (ok) {
+            // Contrat craft-web-host : une app qui numérote ses enregistrements (id)
+            // ne se considère enregistrée qu'à réception de <app>:saved.
+            if (ok && d.id !== undefined) { postToApp({ type: DEF.craft + ':saved', id: d.id }); }
+        });
     };
 
     var onAppFailed = function (err) {
         showLoading(false);
-        showBanner(t('failed', [DEF.label, String(err || '')]), [], 'error');
+        showBanner(t('failed', [DEF.appLabel, String(err || '')]), [], 'error');
     };
 
     window.addEventListener('message', function (ev) {
@@ -315,27 +325,40 @@ define([
             framework.localChange();
             addLinkedCheckpoint(rtChannel, Files.blobId(href));
             hideBanner();
+            // « Enregistré » seulement quand le serveur a validé la nouvelle référence :
+            // fermer l'onglet avant ferait perdre le lien vers cette version.
+            return new Promise(function (resolve) {
+                var done = Util.once(resolve);
+                setTimeout(done, 20000); // hors ligne : on n'attend pas indéfiniment
+                framework._.cpNfInner.whenRealtimeSyncs(done);
+            });
         });
     };
 
-    // Enregistre une version ; les demandes rapprochées sont fusionnées
+    // Enregistre une version ; les demandes rapprochées sont fusionnées (la plus
+    // récente gagne). Résout true si CETTE demande a abouti.
     var commit = function (name, bytes) {
         if (APP.committing) {
-            APP.pendingCommit = { name: name, bytes: bytes };
-            return Promise.resolve();
+            if (APP.pendingCommit) { APP.pendingCommit.resolve(false); }
+            return new Promise(function (resolve) {
+                APP.pendingCommit = { name: name, bytes: bytes, resolve: resolve };
+            });
         }
         return doCommit(name, bytes).then(function () {
             APP.committing = false;
             refreshStatus();
+            return true;
         }, function (err) {
             APP.committing = false;
             console.error('CRAFT_SAVE', err);
             setStatus('error');
             UI.warn(t('saveError', [String(err && err.message || err)]));
-        }).then(function () {
+            return false;
+        }).then(function (ok) {
             var next = APP.pendingCommit;
             APP.pendingCommit = null;
-            if (next) { return commit(next.name, next.bytes); }
+            if (next) { commit(next.name, next.bytes).then(next.resolve); }
+            return ok;
         });
     };
 
@@ -362,22 +385,34 @@ define([
     // Fait du document affiché la version 1 sous `name`, puis rouvre l'app sur ce
     // fichier nommé, pour que les Ctrl+S suivants rendent ce nom et ce format.
     var firstVersionFromApp = function (name) {
-        if (TYPE === 'doc') {
-            // WordCraft accepte un chemin : le fichier revient par <app>:save, où
-            // onAppSave le traite comme les deux autres (rouvrir puis enregistrer),
-            // ce qui referme au passage la page « Fichier » que Save As laisse ouverte.
+        if (DEF.firstVersion === 'saveAs') {
+            // L'app accepte un chemin (WordCraft) : le fichier revient par <app>:save, où
+            // onAppSave le traite comme les autres (rouvrir puis enregistrer), ce qui
+            // referme au passage la page « Fichier » que Save As laisse ouverte.
             APP.firstVersionName = name;
             return exec('file.saveAs', { path: name });
         }
-        // Rouvrir d'abord, enregistrer ensuite : la version 1 n'apparaît qu'une
-        // fois l'app définitive en place (rien ne se perd dans l'instance remplacée).
-        return nativeBytes().then(function (bytes) {
-            return new Promise(function (resolve) {
-                loadFrame({ name: name, bytes: bytes }, function () {
-                    commit(name, bytes).then(resolve);
+        if (DEF.firstVersion === 'saveBytes') {
+            // Rouvrir d'abord, enregistrer ensuite : la version 1 n'apparaît qu'une
+            // fois l'app définitive en place (rien ne se perd dans l'instance remplacée).
+            return nativeBytes().then(function (bytes) {
+                return new Promise(function (resolve) {
+                    loadFrame({ name: name, bytes: bytes }, function () {
+                        commit(name, bytes).then(resolve);
+                    });
                 });
             });
-        });
+        }
+        return Promise.reject('NO_FIRST_VERSION');
+    };
+
+    // Un document qui naît d'un fichier : invitation à en importer un
+    var askForFile = function () {
+        showBanner(t('importNeeded', [DEF.label[I18n.lang(Messages._languageUsed)] || DEF.label.en]), [{
+            label: t('pickFromDrive'),
+            primary: true,
+            onClick: function () { pickFromDrive(); }
+        }], 'info');
     };
 
     // Document neuf : l'app crée un document vide et on en fait la version 1
@@ -387,8 +422,9 @@ define([
         APP.currentName = name;
         loadFrame(null, function () {
             if (!canSave()) { return; }
+            if (DEF.firstVersion === 'import') { return void askForFile(); }
             var p = Promise.resolve();
-            if (TYPE === 'doc') { p = exec('file.new', { template: 'blank' }); }
+            if (DEF.newCmd) { p = exec(DEF.newCmd[0], DEF.newCmd[1] || {}); }
             p.then(function () {
                 return firstVersionFromApp(name);
             }).catch(function (e) {
@@ -492,11 +528,36 @@ define([
         return Promise.resolve();
     };
 
+    // Un fichier du Drive (déchiffré dans le navigateur) devient le document
+    var pickFromDrive = function () {
+        if (!canSave()) { return; }
+        var mimes = DEF.imports.map(function (e) { return Apps.mime(e); });
+        var cfg = { types: ['file'], where: ['root'] };
+        // Filtre par type seulement si tous les formats acceptés ont un type connu
+        if (mimes.indexOf('application/octet-stream') === -1) { cfg.filter = { fileType: mimes }; }
+        common.openFilePicker(cfg, function (data) {
+            if (!data || data.type !== 'file' || !data.href) { return; }
+            hideBanner();
+            showLoading(t('opening'));
+            Files.fetch(data.href, {
+                password: data.password,
+                fileHost: privateData.fileHost || privateData.origin
+            }).then(function (res) {
+                return adoptFile(data.name || res.name, res.bytes);
+            }).catch(function (err) {
+                console.error('CRAFT_PICK', err);
+                showLoading(false);
+                UI.warn(t('openError', [String(err)]));
+            });
+        });
+    };
+
     // ---------------------------------------------------------- démarrage
 
     var onFrameworkReady = function (fw) {
         framework = fw;
         APP.framework = fw; // pour le débogage et les tests
+        APP.adoptFile = function (name, bytes) { return adoptFile(name, bytes); };
         common = fw._.sfCommon;
         metadataMgr = fw._.cpNfInner.metadataMgr;
         privateData = metadataMgr.getPrivateData();
@@ -601,6 +662,14 @@ define([
             syncLinkedDocs();
         });
 
+        var $pick = common.createButton('', true, {
+            icon: 'drive',
+            text: t('pickFromDrive'),
+            name: 'craftpick',
+            hiddenReadOnly: true
+        }, pickFromDrive);
+        fw._.toolbar.$drawer.append(UIElements.getEntryFromButton($pick));
+
         fw.start();
     };
 
@@ -611,7 +680,7 @@ define([
         h('div#cp-app-craft-banner', { role: 'status' }),
         h('div.cp-app-craft-stage', [
             h('iframe#cp-app-craft-frame', {
-                title: DEF.label,
+                title: DEF.appLabel,
                 allow: 'fullscreen; clipboard-write',
                 allowfullscreen: 'true'
             }),

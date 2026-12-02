@@ -1,0 +1,59 @@
+{
+  "_comment": "Source unique des apps Craft branchées dans CryptPad. builtin: le type existe déjà dans CryptPad (Document, Tableur, Présentation) ; sinon register-types.js le crée. firstVersion: comment naît la version 1 d'un document neuf (saveAs : l'app accepte un chemin ; saveBytes : l'app rend ses octets ; import : l'utilisateur importe ou ouvre un fichier). control: ajouter ?control pour obtenir window.<app>. saveCmd: commande d'enregistrement pour l'enregistrement automatique (null : pas d'enregistrement automatique). readView: commande lancée en lecture seule.",
+  "types": [
+    {
+      "type": "doc",
+      "builtin": true,
+      "craft": "wordcraft",
+      "appLabel": "WordCraft",
+      "label": { "en": "Document", "fr": "Document" },
+      "ext": "docx",
+      "stored": ["docx", "odt", "rtf"],
+      "imports": ["docx", "dotx", "doc", "odt", "rtf", "html", "htm", "md", "tex", "txt"],
+      "firstVersion": "saveAs",
+      "newCmd": ["file.new", { "template": "blank" }],
+      "saveCmd": "file.save",
+      "readView": "view.readMode"
+    },
+    {
+      "type": "sheet",
+      "builtin": true,
+      "craft": "gridcraft",
+      "appLabel": "GridCraft",
+      "label": { "en": "Spreadsheet", "fr": "Tableur" },
+      "ext": "xlsx",
+      "stored": ["xlsx"],
+      "imports": ["xlsx", "xlsm", "xltx", "xlsb", "ods", "csv", "tsv"],
+      "firstVersion": "saveBytes",
+      "saveCmd": "file.save"
+    },
+    {
+      "type": "presentation",
+      "builtin": true,
+      "craft": "deckcraft",
+      "appLabel": "DeckCraft",
+      "label": { "en": "Presentation", "fr": "Présentation" },
+      "ext": "pptx",
+      "stored": ["pptx", "deckcraft"],
+      "imports": ["pptx", "potx", "ppsx", "ppt", "pot", "pps", "deckcraft"],
+      "firstVersion": "saveBytes",
+      "saveCmd": "file.save",
+      "readView": "view.reading"
+    },
+    {
+      "type": "pdfcraft",
+      "builtin": false,
+      "craft": "pdfcraft",
+      "appLabel": "PdfCraft",
+      "label": { "en": "PDF", "fr": "PDF" },
+      "icon": "file-type",
+      "favicon": "doc",
+      "ext": "pdf",
+      "stored": ["pdf"],
+      "imports": ["pdf"],
+      "firstVersion": "import",
+      "control": true,
+      "saveCmd": null
+    }
+  ]
+}

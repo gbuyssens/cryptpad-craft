@@ -3,6 +3,8 @@ module.exports = {
     adminKeys: [],
     // Active Document, Tableur et Présentation (version attendue par le client)
     onlyOffice: { availableVersions: ['v9'] },
+    // Aucun appel vers accounts.cryptpad.fr (l'instance de test n'a de toute façon pas de réseau)
+    blockDailyCheck: true,
     maxUploadSize: 100 * 1024 * 1024,
     filePath: './datastore/',
     archivePath: './data/archive',

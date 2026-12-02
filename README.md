@@ -20,6 +20,7 @@ encryption.
 | Document | WordCraft | `.docx` (also `.odt`, `.rtf`) |
 | Spreadsheet | GridCraft | `.xlsx` |
 | Presentation | DeckCraft | `.pptx` (or DeckCraft's own `.deckcraft`) |
+| PDF *(new type)* | PdfCraft | `.pdf` |
 
 ## How it works
 
@@ -53,6 +54,46 @@ plus one pad attribute, `linked`: without it, CryptPad's worker re-reads these t
 when storing them in the Drive (looking for an OnlyOffice channel) and closes the editor's
 realtime channel in the process, so nothing would ever be saved. The build fails if those lines
 change upstream, rather than producing an instance that silently loads OnlyOffice.
+
+## Privacy
+
+The point of CryptPad is that the server never sees your documents. This integration
+keeps it that way:
+
+- files are encrypted and decrypted in the browser; the server stores encrypted blobs;
+- the Craft apps run entirely in the browser and make **no network request** of their
+  own (no telemetry, no update check). Even if they tried, CryptPad's office CSP only
+  allows connections to the instance's own two origins;
+- links in the apps (Discord, About…) only open when clicked.
+
+CryptPad itself contacts `accounts.cryptpad.fr` once at each start unless
+`blockDailyCheck: true` is set in `config.js`: the switch in the admin panel only
+applies once the server has loaded its decrees, after that first call.
+
+## Adding a Craft app
+
+Every app is described in `craft/types.json`; `craft/register-types.js` turns it into a
+CryptPad document type at build time (pages, *New* menu entry, icon, labels, access
+rules, OnlyOffice-like handling for password changes and templates).
+
+```json
+{
+  "type": "pdfcraft",          "craft": "pdfcraft",      "appLabel": "PdfCraft",
+  "label": { "en": "PDF", "fr": "PDF" },                 "icon": "file-type",
+  "ext": "pdf", "stored": ["pdf"], "imports": ["pdf"],
+  "firstVersion": "import",    "control": true,          "saveCmd": null
+}
+```
+
+- `firstVersion`: how a new document gets its first version: `saveAs` (the app accepts a
+  file name), `saveBytes` (the app returns its bytes) or `import` (the user opens a file
+  from the Drive or imports one);
+- `control`: the app only exposes `window.<app>` with `?control`;
+- `saveCmd`: command used for autosave (`null`: Ctrl+S only);
+- `readView`: command run for read-only links; `icon`: a Lucide icon shipped with CryptPad.
+
+Then add the app's web build to `craft/versions.txt`. Only apps that implement the Craft
+host bridge (`?host=parent`) can be added this way.
 
 ## Install
 
@@ -120,6 +161,8 @@ CryptPad.
 - No real-time co-editing (see above). No comments shared through CryptPad: comments
   and tracked changes live inside the office file.
 - Documents created with OnlyOffice cannot be opened (a message says so).
+- PdfCraft's OCR runs in a Web Worker, which gets CryptPad's standard CSP (no
+  WebAssembly): OCR may be unavailable.
 - A version is a full file: very large presentations use storage at each save.
   CryptPad's `maxUploadSize` limits the size of a document.
 

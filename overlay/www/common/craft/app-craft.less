@@ -25,6 +25,12 @@ body.cp-app-craft {
             @bg-color: @colortheme_apps[presentation],
         );
     }
+    // Types ajoutés par cryptpad-craft : la palette de CryptPad ne les connaît pas
+    &:not(.cp-app-sheet):not(.cp-app-doc):not(.cp-app-presentation) {
+        .framework_main(
+            @bg-color: #3b5bdb,
+        );
+    }
 
     // La file d'envoi des fichiers ne concerne pas l'utilisateur ici
     #cp-fileupload {

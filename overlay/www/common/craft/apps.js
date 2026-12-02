@@ -2,47 +2,36 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Correspondance entre les types de documents de CryptPad et les apps Craft.
-//   stored : extensions conservées comme fichier du document (une version)
-//   imports : extensions acceptées par le bouton « Importer » de CryptPad
-// Tout autre fichier que l'app rend (PDF, PNG, Markdown…) est une copie : il
-// est téléchargé, jamais enregistré comme version.
-define([], function () {
+// Les apps Craft branchées dans CryptPad, par type de document. La table vient
+// de craft/types.json, transformée au build en /common/craft/types.js :
+//   stored  : extensions conservées comme fichier du document (une version)
+//   imports : extensions acceptées par « Importer » et « Choisir dans le Drive »
+// Tout autre fichier que l'app rend (PDF, PNG, CSV…) est une copie : il est
+// téléchargé, jamais enregistré comme version.
+define([
+    '/common/craft/types.js'
+], function (Types) {
     var MIME = {
         docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         odt: 'application/vnd.oasis.opendocument.text',
         rtf: 'application/rtf',
         xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        deckcraft: 'application/octet-stream',
         pdf: 'application/pdf',
-        png: 'image/png'
+        png: 'image/png',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        svg: 'image/svg+xml',
+        mp4: 'video/mp4',
+        webm: 'video/webm',
+        mp3: 'audio/mpeg',
+        wav: 'audio/wav'
     };
 
-    var Apps = {
-        doc: {
-            craft: 'wordcraft',
-            label: 'WordCraft',
-            ext: 'docx',
-            stored: ['docx', 'odt', 'rtf'],
-            imports: ['docx', 'dotx', 'doc', 'odt', 'rtf', 'html', 'htm', 'md', 'tex', 'txt']
-        },
-        sheet: {
-            craft: 'gridcraft',
-            label: 'GridCraft',
-            ext: 'xlsx',
-            stored: ['xlsx'],
-            imports: ['xlsx', 'xlsm', 'xltx', 'xlsb', 'ods', 'csv', 'tsv']
-        },
-        presentation: {
-            craft: 'deckcraft',
-            label: 'DeckCraft',
-            ext: 'pptx',
-            stored: ['pptx', 'deckcraft'],
-            imports: ['pptx', 'potx', 'ppsx', 'ppt', 'pot', 'pps', 'deckcraft']
-        }
-    };
+    var Apps = {};
+    Object.keys(Types).forEach(function (type) { Apps[type] = Types[type]; });
 
+    Apps.types = function () { return Object.keys(Types); };
     Apps.mime = function (ext) {
         return MIME[String(ext || '').toLowerCase()] || 'application/octet-stream';
     };
@@ -57,7 +46,7 @@ define([], function () {
     Apps.CP_VERSION = 'craft-1';
     // URL des builds web, sous un chemin qui reçoit la CSP « office » de CryptPad
     Apps.frameUrl = function (type) {
-        return '/common/onlyoffice/craft/' + Apps[type].craft + '/index.html';
+        return '/common/onlyoffice/craft/' + Types[type].craft + '/index.html';
     };
 
     return Apps;

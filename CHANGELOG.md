@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — 2026-12-02
+
+- Any Craft app with the host bridge can become a CryptPad document type: describe it in
+  `craft/types.json`; `craft/register-types.js` declares it at build time (pages, *New* menu,
+  icon, labels, registered users only, OnlyOffice-like handling for passwords and templates).
+- New type: **PDF**, edited with PdfCraft 0.23.2.
+- "Choose from the Drive": a Drive file, decrypted in the browser, becomes the document.
+- Confirmed saves (`<app>:saved`) for apps that number their saves.
+- "Saved" only once the server has acknowledged the new version.
+- Per-app BuildKit cache: adding an app does not recompress the others.
+- Privacy section in the README (no telemetry; CryptPad's `blockDailyCheck`).
+- End-to-end test: 28/28.
+
 ## 0.1.0 — 2026-12-02
 
 First release.

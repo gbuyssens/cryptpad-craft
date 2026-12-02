@@ -14,6 +14,7 @@ Usage (navigateur dans l'espace réseau du conteneur CryptPad) :
     python3 e2e.py http://localhost:3000 /sortie [doc,sheet,presentation]
 """
 import asyncio
+import base64
 import json
 import secrets
 import sys
@@ -23,10 +24,10 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1].rstrip("/")
 OUT = sys.argv[2]
-TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation"]
+TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft"]
 SANDBOX = BASE.replace(":3000", ":3001")
-CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft"}
-TEXT = {"doc": "Bonjour CryptPad", "sheet": "Bonjour CryptPad", "presentation": "Bonjour CryptPad"}
+CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft", "pdfcraft": "pdfcraft"}
+TEXT = {"doc": "Bonjour CryptPad", "sheet": "Bonjour CryptPad", "presentation": "Bonjour CryptPad", "pdfcraft": "Bonjour CryptPad"}
 
 rapport = {"etapes": [], "console": []}
 
@@ -233,6 +234,88 @@ async def run_type(ctx, page, typ):
     note(f"{typ} : export du Drive", exp.get("zip") is True, **exp)
 
 
+def mini_pdf(text):
+    """Un PDF d'une page, valide, avec `text` en clair dans le flux."""
+    stream = f"BT /F1 24 Tf 72 720 Td ({text}) Tj ET".encode()
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + o + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(out)
+
+
+async def run_pdf(ctx, page):
+    typ = "pdfcraft"
+    await page.goto(f"{BASE}/{typ}/")
+    fr = await inner(page, typ)
+    create = fr.locator(".cp-creation-create button").first
+    try:
+        await create.wait_for(state="visible", timeout=30000)
+        await create.click()
+    except Exception:  # noqa: BLE001
+        pass
+    fr = await inner(page, typ)
+    await wait_app(fr)
+    await asyncio.sleep(1)
+    banniere = await fr.evaluate("() => { const b = document.getElementById('cp-app-craft-banner'); return b && getComputedStyle(b).display !== 'none' ? b.textContent : null; }")
+    note("pdfcraft : document neuf, invitation à ouvrir un fichier", banniere is not None and "Drive" in banniere, bandeau=(banniere or "")[:100])
+    menu = await fr.evaluate("() => !!document.querySelector('.cp-toolbar-icon-craftpick')")
+    note("pdfcraft : entrée « Choisir dans le Drive » dans le menu", menu)
+    b64 = base64.b64encode(mini_pdf(TEXT[typ])).decode()
+    await fr.evaluate("""(b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) { u[i] = bin.charCodeAt(i); }
+        return APP.adoptFile('essai.pdf', u); }""", b64)
+    await wait_rev(fr, 1)
+    v1 = await fr.evaluate("() => ({name: APP.content.craft.name, rev: APP.content.craft.rev})")
+    note("pdfcraft : le PDF importé devient la version 1", v1["rev"] == 1, **v1)
+    url = page.url
+    await page.goto("about:blank")
+    await page.goto(url)
+    fr = await inner(page, typ)
+    await wait_app(fr)
+    await asyncio.sleep(2)
+    magic = await fr.evaluate("() => APP.currentBytes ? String.fromCharCode.apply(null, APP.currentBytes.slice(0, 5)) : null")
+    texte = await fr.evaluate("(t) => APP.currentBytes ? new TextDecoder('latin1').decode(APP.currentBytes).includes(t) : false", TEXT[typ])
+    note("pdfcraft : PDF rechargé depuis le serveur", magic == "%PDF-" and texte, debut=magic)
+    await page.screenshot(path=f"{OUT}/{typ}-2-recharge.png")
+    ro_href = await fr.evaluate("""() => new Promise((res) => APP.framework._.sfCommon.getPadAttribute('roHref',
+        (err, val) => res(err ? null : val)))""")
+    if ro_href:
+        p3 = await ctx.new_page()
+        await p3.goto(f"{BASE}{ro_href}")
+        f3 = await inner(p3, typ)
+        await wait_app(f3)
+        ro = await f3.evaluate("() => ({ro: APP.framework.isReadOnly(), rev: APP.content.craft.rev})")
+        note("pdfcraft : lien en lecture seule", ro["ro"] is True, **ro)
+        await p3.close()
+    exp = await fr.evaluate(
+        """(typ) => new Promise((resolve) => {
+            require(['/' + typ + '/export.js'], (E) => {
+                E.main(APP.content, (blob, ext) => {
+                    if (!blob || !blob.arrayBuffer) { return resolve({vide: true}); }
+                    blob.arrayBuffer().then((ab) => {
+                        const u = new Uint8Array(ab);
+                        resolve({taille: u.length, ext: ext, pdf: String.fromCharCode.apply(null, u.slice(0, 5)) === '%PDF-'});
+                    });
+                });
+            });
+        })""", typ)
+    note("pdfcraft : export du Drive", exp.get("pdf") is True, **exp)
+
+
 async def main():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"])
@@ -254,7 +337,10 @@ async def main():
             await register(page)
             for typ in TYPES:
                 try:
-                    await run_type(ctx, page, typ)
+                    if typ == "pdfcraft":
+                        await run_pdf(ctx, page)
+                    else:
+                        await run_type(ctx, page, typ)
                 except Exception as exc:  # noqa: BLE001
                     etat = None
                     try:

@@ -27,6 +27,8 @@ define([], function () {
             nothingToExport: 'Nothing to export yet: save the document first.',
             exportDirty: 'Unsaved changes are not included in the export.',
             convertManual: 'Save the document (Ctrl+S) to keep it as .{0}.',
+            importNeeded: 'This {0} is empty: open a file from your Drive, or use File › Import.',
+            pickFromDrive: 'Choose from the Drive',
             close: 'Close'
         },
         fr: {
@@ -50,11 +52,14 @@ define([], function () {
             nothingToExport: "Rien à exporter pour l'instant : enregistrez d'abord le document.",
             exportDirty: "Les modifications non enregistrées ne sont pas dans l'export.",
             convertManual: 'Enregistrez le document (Ctrl+S) pour le garder en .{0}.',
+            importNeeded: 'Ce {0} est vide : ouvrez un fichier de votre Drive, ou passez par Fichier › Importer.',
+            pickFromDrive: 'Choisir dans le Drive',
             close: 'Fermer'
         }
     };
 
     return {
+        lang: function (lang) { return String(lang || 'en').toLowerCase().split(/[-_]/)[0]; },
         make: function (lang) {
             var base = String(lang || 'en').toLowerCase().split(/[-_]/)[0];
             var table = STRINGS[base] || STRINGS.en;
