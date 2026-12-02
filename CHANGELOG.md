@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+
+- New types: **Interface design** (FigCraft 0.19.0, confirmed saves with `save=managed`) and
+  **CAD drawing** (CADCraft 0.21.0, DXF/DWG).
+- `types.json`: `hostParams`, `saveAsCmd`, `afterOpen`, and `firstVersion: "app"`.
+- LightCraft deliberately left out (unencrypted local photo library, no documented host bridge).
+- After a file is sent, the integration waits until the app really has a document open
+  (`docInspect`); `afterOpen` is retried while the app is still reading the file.
+- End-to-end test: 45/45 (eight scenarios).
+
 ## 0.3.0 — 2026-12-02
 
 - New type: **Video editing**, edited with FilmCraft 0.21.0. The project is versioned like

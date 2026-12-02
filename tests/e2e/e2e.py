@@ -27,10 +27,11 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1].rstrip("/")
 OUT = sys.argv[2]
-TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft", "ouvrir", "filmcraft"]
+TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft", "ouvrir", "filmcraft",
+                                                       "figcraft", "cadcraft"]
 SANDBOX = BASE.replace(":3000", ":3001")
 CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft", "pdfcraft": "pdfcraft",
-         "filmcraft": "filmcraft"}
+         "filmcraft": "filmcraft", "figcraft": "figcraft", "cadcraft": "cadcraft"}
 TEXT = {"doc": "Bonjour CryptPad", "sheet": "Bonjour CryptPad", "presentation": "Bonjour CryptPad", "pdfcraft": "Bonjour CryptPad"}
 
 rapport = {"etapes": [], "console": []}
@@ -541,6 +542,110 @@ async def run_film(ctx, page):
     await newp.close()
 
 
+async def new_pad(page, typ):
+    await page.goto(f"{BASE}/{typ}/")
+    fr = await inner(page, typ)
+    create = fr.locator(".cp-creation-create button").first
+    try:
+        await create.wait_for(state="visible", timeout=30000)
+        await create.click()
+    except Exception:  # noqa: BLE001
+        pass
+    return await inner(page, typ)
+
+
+async def reload_pad(page, typ, url):
+    await page.goto("about:blank")
+    await page.goto(url)
+    fr = await inner(page, typ)
+    await wait_app(fr)
+    await asyncio.sleep(3)
+    return fr
+
+
+async def run_fig(ctx, page):
+    typ = "figcraft"
+    fr = await new_pad(page, typ)
+    await wait_app(fr)
+    banniere, trace = None, []
+    for _ in range(20):
+        st = await fr.evaluate("() => { const b = document.getElementById('cp-app-craft-banner'); return {d: b ? getComputedStyle(b).display : null, t: b ? b.textContent : null, key: APP.loadedKey, ready: APP.appReady}; }")
+        trace.append(f"{st['d']}|{(st['t'] or '')[:12]}|{st['key']}")
+        if st["d"] != "none" and st["t"]:
+            banniere = st["t"]
+            break
+        await asyncio.sleep(0.5)
+    if banniere is None:
+        rapport["console"].append("[trace bandeau design] " + " ; ".join(trace[-8:]))
+    note("design : document neuf, invitation à créer dans FigCraft", banniere is not None and "FigCraft" in banniere, bandeau=(banniere or "")[:90])
+    b64 = base64.b64encode(open("/fixtures/glass-and-vectors.figcraft", "rb").read()).decode()
+    await fr.evaluate("""(b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) { u[i] = bin.charCodeAt(i); } return APP.adoptFile('Maquette.figcraft', u); }""", b64)
+    await wait_rev(fr, 1)
+    url = page.url
+    fr = await reload_pad(page, typ, url)
+    pk = await fr.evaluate("() => APP.currentBytes ? APP.currentBytes[0] === 0x50 && APP.currentBytes[1] === 0x4b : false")
+    note("design : maquette rechargée depuis le serveur (version 1)", pk)
+    # Une vraie modification dans FigCraft, puis Ctrl+S (enregistrement confirmé)
+    box = await fr.locator("#cp-app-craft-frame").bounding_box()
+    await page.mouse.click(box["x"] + box["width"] * 0.55, box["y"] + box["height"] * 0.5)
+    await asyncio.sleep(1)
+    await page.keyboard.press("r")
+    await page.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.45)
+    await page.mouse.down()
+    await page.mouse.move(box["x"] + box["width"] * 0.58, box["y"] + box["height"] * 0.55)
+    await page.mouse.up()
+    await asyncio.sleep(1)
+    await page.keyboard.press("Control+s")
+    try:
+        await wait_rev(fr, 2, timeout=60)
+        await fr.wait_for_function("() => APP.dirty === false", timeout=20000)
+        ok = True
+    except Exception:  # noqa: BLE001
+        ok = False
+    st = await fr.evaluate("() => ({rev: APP.content.craft.rev, dirty: APP.dirty, name: APP.content.craft.name})")
+    note("design : modification + Ctrl+S → version 2, confirmée à FigCraft", ok, **st)
+    await page.screenshot(path=f"{OUT}/design-1.png")
+
+
+async def run_cad(ctx, page):
+    typ = "cadcraft"
+    fr = await new_pad(page, typ)
+    await wait_rev(fr, 1, timeout=180)
+    v1 = await fr.evaluate("() => ({name: APP.content.craft.name, rev: APP.content.craft.rev})")
+    await asyncio.sleep(6)
+    rev = await fr.evaluate("() => APP.content.craft.rev")
+    note("DAO : version 1 (dessin vide .dxf) créée, sans version parasite", v1["name"].endswith(".dxf") and rev == 1, **v1)
+    url = page.url
+    for essai in range(30):
+        try:
+            await craft(fr, typ, "qsave")
+            break
+        except Exception:  # noqa: BLE001
+            await asyncio.sleep(1)
+    await wait_rev(fr, 2)
+    note("DAO : qsave → version 2 (le dessin porte bien son nom)", True)
+    fr = await reload_pad(page, typ, url)
+    await asyncio.sleep(4)
+    st = await fr.evaluate("() => ({rev: APP.content.craft.rev, dxf: APP.currentBytes ? new TextDecoder().decode(APP.currentBytes.slice(0, 200)).includes('SECTION') : false})")
+    note("DAO : rouvert sans version parasite, fichier DXF", st["rev"] == 2 and st["dxf"], **st)
+    b64 = base64.b64encode(open("/fixtures/apartment.dxf", "rb").read()).decode()
+    await fr.evaluate("""(b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) { u[i] = bin.charCodeAt(i); } return APP.adoptFile('appartement.dxf', u); }""", b64)
+    await wait_rev(fr, 3)
+    # CADCraft lit et nomme le plan (afterOpen) en quelques secondes : on réessaie qsave
+    for essai in range(30):
+        try:
+            await craft(fr, typ, "qsave")
+            break
+        except Exception:  # noqa: BLE001
+            await asyncio.sleep(1)
+    await wait_rev(fr, 4)
+    st2 = await fr.evaluate("() => ({rev: APP.content.craft.rev, name: APP.content.craft.name})")
+    note("DAO : plan importé puis enregistré sous son nom", st2["name"] == "appartement.dxf", **st2)
+    await page.screenshot(path=f"{OUT}/dao-1.png")
+
+
 async def main():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"])
@@ -568,6 +673,10 @@ async def main():
                         await run_open_with(ctx, page)
                     elif typ == "filmcraft":
                         await run_film(ctx, page)
+                    elif typ == "figcraft":
+                        await run_fig(ctx, page)
+                    elif typ == "cadcraft":
+                        await run_cad(ctx, page)
                     else:
                         await run_type(ctx, page, typ)
                 except Exception as exc:  # noqa: BLE001

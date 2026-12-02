@@ -22,6 +22,8 @@ l'historique, les modèles et le chiffrement de bout en bout.
 | Présentation | DeckCraft | `.pptx` (ou `.deckcraft`, le format propre de DeckCraft) |
 | PDF *(nouveau type)* | PdfCraft | `.pdf` |
 | Montage vidéo *(nouveau type)* | FilmCraft | projet `.fcproj` + médias du Drive |
+| Design d'interface *(nouveau type)* | FigCraft | `.figcraft` |
+| Dessin technique (DAO) *(nouveau type)* | CADCraft | `.dxf` (aussi `.dwg`) |
 
 ## Fonctionnement
 
@@ -121,7 +123,21 @@ traitement façon OnlyOffice pour le changement de mot de passe et les modèles)
   Lucide fournie par CryptPad ;
 - `mediaImport` : l'app assemble des médias (FilmCraft) : les fichiers acceptés autres que le
   document rejoignent le projet, les exports sont déposés dans le Drive ;
-- `notice` : une clé de `i18n.js` affichée une fois en bandeau d'information.
+- `notice` : une clé de `i18n.js` affichée une fois en bandeau d'information ;
+- `hostParams` : paramètres ajoutés à l'URL de l'app (FigCraft : `save=managed`, enregistrements
+  confirmés) ;
+- `saveAsCmd` : la commande « enregistrer sous » de l'app, `$name` étant le nom du fichier
+  (`file.saveAs` par défaut) ;
+- `afterOpen` : commande lancée après l'ouverture d'un fichier, dont le résultat est ignoré
+  (CADCraft nomme le dessin par `saveas` pour que son enregistrement rapide fonctionne).
+
+`firstVersion` peut aussi valoir `app` : l'utilisateur crée le fichier dans l'app (ou en ouvre
+un du Drive) et son premier enregistrement devient la version 1 (FigCraft, qui n'a pas d'API de
+pilotage dans le navigateur).
+
+Non intégrées : **LightCraft**, dont la version web expérimentale garde sa photothèque en clair
+dans le stockage du navigateur et ne documente pas de pont hôte ; **PhotoCraft, VectorCraft,
+SoundCraft, DesignCraft, EffectCraft, TextureCraft**, qui n'ont pas encore de pont hôte.
 
 Ajouter ensuite le build web de l'app dans `craft/versions.txt`. Seules les apps qui
 implémentent le pont hôte Craft (`?host=parent`) peuvent être ajoutées ainsi.

@@ -22,6 +22,8 @@ encryption.
 | Presentation | DeckCraft | `.pptx` (or DeckCraft's own `.deckcraft`) |
 | PDF *(new type)* | PdfCraft | `.pdf` |
 | Video editing *(new type)* | FilmCraft | `.fcproj` project + media from the Drive |
+| Interface design *(new type)* | FigCraft | `.figcraft` |
+| CAD drawing *(new type)* | CADCraft | `.dxf` (also `.dwg`) |
 
 ## How it works
 
@@ -112,7 +114,19 @@ rules, OnlyOffice-like handling for password changes and templates).
 - `readView`: command run for read-only links; `icon`: a Lucide icon shipped with CryptPad;
 - `mediaImport`: the app assembles media (FilmCraft): accepted files other than the
   document join the project, exports are stored in the Drive;
-- `notice`: an `i18n.js` key shown once as an information banner.
+- `notice`: an `i18n.js` key shown once as an information banner;
+- `hostParams`: parameters added to the app's URL (FigCraft: `save=managed`, confirmed saves);
+- `saveAsCmd`: the app's "save as" command, `$name` being the file name (default `file.saveAs`);
+- `afterOpen`: a command run after a file is opened, whose output is ignored (CADCraft names
+  the drawing with `saveas` so that its quick save works).
+
+`firstVersion` can also be `app`: the user creates the file in the app (or opens one from
+the Drive) and its first save becomes version 1 (FigCraft, which has no scripting API in the
+browser).
+
+Not integrated: **LightCraft**, whose experimental web build keeps its photo library unencrypted
+in the browser's own storage and documents no host bridge; **PhotoCraft, VectorCraft,
+SoundCraft, DesignCraft, EffectCraft, TextureCraft**, which have no host bridge yet.
 
 Then add the app's web build to `craft/versions.txt`. Only apps that implement the Craft
 host bridge (`?host=parent`) can be added this way.

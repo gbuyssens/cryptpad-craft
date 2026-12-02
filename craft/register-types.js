@@ -50,7 +50,7 @@ types.forEach((t) => {
     if (!/^[a-z][a-z0-9]*$/.test(t.type)) { fail(`nom de type invalide : ${t.type}`); }
     if (seen.has(t.type)) { fail(`type en double : ${t.type}`); }
     seen.add(t.type);
-    if (!['saveAs', 'saveBytes', 'import'].includes(t.firstVersion)) {
+    if (!['saveAs', 'saveBytes', 'import', 'app'].includes(t.firstVersion)) {
         fail(`${t.type} : firstVersion inconnue (${t.firstVersion})`);
     }
     if (!fs.existsSync(file(`www/common/onlyoffice/craft/${t.craft}/index.html`))) {
@@ -76,7 +76,10 @@ types.forEach((t) => {
         saveCmd: t.saveCmd === undefined ? 'file.save' : t.saveCmd,
         readView: t.readView || null,
         mediaImport: Boolean(t.mediaImport),
-        notice: t.notice || null
+        notice: t.notice || null,
+        hostParams: t.hostParams || null,
+        saveAsCmd: t.saveAsCmd || ['file.saveAs', { path: '$name' }],
+        afterOpen: t.afterOpen || null
     };
 });
 write('www/common/craft/types.js',

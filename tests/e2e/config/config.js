@@ -5,6 +5,8 @@ module.exports = {
     onlyOffice: { availableVersions: ['v9'] },
     // Aucun appel vers accounts.cryptpad.fr (l'instance de test n'a de toute façon pas de réseau)
     blockDailyCheck: true,
+    // Pas de fenêtre de don : elle intercepte la souris et le clavier des tests
+    removeDonateButton: true,
     maxUploadSize: 100 * 1024 * 1024,
     filePath: './datastore/',
     archivePath: './data/archive',

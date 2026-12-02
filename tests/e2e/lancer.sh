@@ -14,7 +14,7 @@
 set -eu
 
 IMAGE=$1
-TYPES=${2:-doc,sheet,presentation,pdfcraft,ouvrir,filmcraft}
+TYPES=${2:-doc,sheet,presentation,pdfcraft,ouvrir,filmcraft,figcraft,cadcraft}
 DIR=$(cd "$(dirname "$0")" && pwd)
 PW_IMAGE=cryptpad-craft-e2e-runner:1
 docker image inspect "$PW_IMAGE" >/dev/null 2>&1 || docker build -q -t "$PW_IMAGE" "$DIR" >/dev/null
@@ -45,6 +45,6 @@ done
 docker exec "$NAME" sh -c 'curl -fsS http://127.0.0.1:3000/api/config' | grep -o '"onlyOffice":[^}]*}' || true
 
 docker run --rm --network "container:$NAME" --ipc=host \
-    -v "$DIR:/e2e:ro" -v "$OUT:/sortie" \
+    -v "$DIR:/e2e:ro" -v "$DIR/../fixtures:/fixtures:ro" -v "$OUT:/sortie" \
     "$PW_IMAGE" python3 /e2e/e2e.py http://localhost:3000 /sortie "$TYPES" "${DELAI:-240}"
 docker logs "$NAME" > "$OUT/cryptpad.log" 2>&1 || true

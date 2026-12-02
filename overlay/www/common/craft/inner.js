@@ -151,6 +151,7 @@ define([
         p.set('host', 'parent');
         p.set('author', userName());
         if (DEF.control) { p.set('control', ''); } // window.<app> n'existe qu'avec ?control
+        Object.keys(DEF.hostParams || {}).forEach(function (k) { p.set(k, DEF.hostParams[k]); });
         showLoading(t('loading', [DEF.appLabel]));
         // URL absolue : le cadre interne de CryptPad a un <base href> vers l'origine
         // principale, or l'app doit être servie par l'origine du bac à sable (la nôtre)
@@ -178,7 +179,7 @@ define([
                 postToApp({ type: DEF.craft + ':open', name: f.name, bytes: copy.buffer }, [copy.buffer]);
             }
             // Laisse à l'app le temps d'ouvrir le fichier reçu
-            setTimeout(function () {
+            (f ? waitDocOpen() : Promise.resolve()).then(function () { setTimeout(function () {
                 if (DEF.notice && !APP.noticeShown && !framework.isReadOnly() && $banner.is(':hidden')) {
                     APP.noticeShown = true;
                     showBanner(t(DEF.notice), [], 'info');
@@ -191,8 +192,42 @@ define([
                     APP.docReadySent = true;
                     common.getSframeChannel().event('EV_OO_DOC_READY');
                 }
+                if (f && DEF.afterOpen && canSave()) {
+                    // Ex. CADCraft : un dessin reçu n'a pas de nom de fichier ; un « enregistrer
+                    // sous » le lui donne. La copie qu'il rend n'est pas une nouvelle version.
+                    APP.ignoreSaveName = f.name;
+                    setTimeout(function () { if (APP.ignoreSaveName === f.name) { APP.ignoreSaveName = null; } }, 20000);
+                    // L'app peut ne pas avoir fini de lire le fichier : on réessaie un moment
+                    var tries = 0;
+                    var runAfterOpen = function () {
+                        exec(DEF.afterOpen[0], withName(DEF.afterOpen[1], f.name)).catch(function (e) {
+                            if (++tries < 15) { return void setTimeout(runAfterOpen, 1000); }
+                            console.warn('CRAFT_AFTER_OPEN', e);
+                        });
+                    };
+                    runAfterOpen();
+                }
                 if (typeof(after) === 'function') { after(); }
-            }, f ? 800 : 300);
+            }, f ? 500 : 300); });
+        });
+    };
+
+    // Attend que l'app ait vraiment un document ouvert (WordCraft n'en a aucun tant que
+    // le fichier envoyé n'est pas lu) ; sans API d'inspection, on ne peut que patienter.
+    var waitDocOpen = function () {
+        var a = api();
+        if (!a || typeof(a.docInspect) !== 'function') {
+            return new Promise(function (r) { setTimeout(r, 800); });
+        }
+        var t0 = Date.now();
+        return new Promise(function (resolve) {
+            var check = function () {
+                Promise.resolve(a.docInspect()).then(function () { resolve(); }, function () {
+                    if (Date.now() - t0 > 15000) { return resolve(); }
+                    setTimeout(check, 300);
+                });
+            };
+            setTimeout(check, 200);
         });
     };
 
@@ -218,6 +253,10 @@ define([
         var name = Apps.baseName(d.name) || APP.currentName || titleName();
         var ext = Apps.extOf(name);
         var bytes = new Uint8Array(d.bytes);
+        if (APP.ignoreSaveName && name === APP.ignoreSaveName) {
+            APP.ignoreSaveName = null; // copie rendue par afterOpen
+            return;
+        }
         if (DEF.stored.indexOf(ext) === -1) {
             // PDF, PNG, CSV… : une copie pour l'utilisateur, pas une version. Pour le
             // montage, les exports (vidéo, image, son) vont dans le Drive.
@@ -397,11 +436,11 @@ define([
     // fichier nommé, pour que les Ctrl+S suivants rendent ce nom et ce format.
     var firstVersionFromApp = function (name) {
         if (DEF.firstVersion === 'saveAs') {
-            // L'app accepte un chemin (WordCraft) : le fichier revient par <app>:save, où
-            // onAppSave le traite comme les autres (rouvrir puis enregistrer), ce qui
-            // referme au passage la page « Fichier » que Save As laisse ouverte.
+            // L'app accepte un chemin (WordCraft, CADCraft…) : le fichier revient par
+            // <app>:save, où onAppSave le traite comme les autres (rouvrir puis enregistrer),
+            // ce qui referme au passage la page « Fichier » que Save As laisse ouverte.
             APP.firstVersionName = name;
-            return exec('file.saveAs', { path: name });
+            return exec(DEF.saveAsCmd[0], withName(DEF.saveAsCmd[1], name));
         }
         if (DEF.firstVersion === 'saveBytes') {
             // Rouvrir d'abord, enregistrer ensuite : la version 1 n'apparaît qu'une
@@ -417,9 +456,20 @@ define([
         return Promise.reject('NO_FIRST_VERSION');
     };
 
-    // Un document qui naît d'un fichier : invitation à en importer un
+    // Remplace $name dans les paramètres d'une commande
+    var withName = function (params, name) {
+        var out = {};
+        Object.keys(params || {}).forEach(function (k) {
+            out[k] = params[k] === '$name' ? name : params[k];
+        });
+        return out;
+    };
+
+    // Un document qui naît d'un fichier : invitation à en importer un, ou (firstVersion
+    // « app ») à le créer dans l'app, dont le premier enregistrement devient la version 1
     var askForFile = function () {
-        showBanner(t('importNeeded', [DEF.label[I18n.lang(Messages._languageUsed)] || DEF.label.en]), [{
+        var label = DEF.label[I18n.lang(Messages._languageUsed)] || DEF.label.en;
+        showBanner(DEF.firstVersion === 'app' ? t('newInApp', [DEF.appLabel]) : t('importNeeded', [label]), [{
             label: t('pickFromDrive'),
             primary: true,
             onClick: function () { pickFromDrive(); }
@@ -442,7 +492,7 @@ define([
         APP.currentName = name;
         loadFrame(null, function () {
             if (!canSave()) { return; }
-            if (DEF.firstVersion === 'import') { return void askForFile(); }
+            if (DEF.firstVersion === 'import' || DEF.firstVersion === 'app') { return void askForFile(); }
             var p = Promise.resolve();
             if (DEF.newCmd) { p = exec(DEF.newCmd[0], DEF.newCmd[1] || {}); }
             p.then(function () {
