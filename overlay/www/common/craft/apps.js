@@ -22,10 +22,21 @@ define([
         jpg: 'image/jpeg',
         jpeg: 'image/jpeg',
         svg: 'image/svg+xml',
+        gif: 'image/gif',
+        webp: 'image/webp',
         mp4: 'video/mp4',
+        m4v: 'video/mp4',
+        mov: 'video/quicktime',
         webm: 'video/webm',
+        mkv: 'video/x-matroska',
         mp3: 'audio/mpeg',
-        wav: 'audio/wav'
+        m4a: 'audio/mp4',
+        wav: 'audio/wav',
+        ogg: 'audio/ogg',
+        flac: 'audio/flac',
+        srt: 'application/x-subrip',
+        vtt: 'text/vtt',
+        fcproj: 'application/json'
     };
 
     var Apps = {};

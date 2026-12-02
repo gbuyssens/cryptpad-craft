@@ -29,6 +29,16 @@ define([], function () {
             convertManual: 'Save the document (Ctrl+S) to keep it as .{0}.',
             importNeeded: 'This {0} is empty: open a file from your Drive, or use File › Import.',
             pickFromDrive: 'Choose from the Drive',
+            addMedia: 'Add media from the Drive',
+            loadingMedia: 'Loading media ({0}/{1})…',
+            mediaMissing: 'Media not found (deleted from the Drive?): {0}',
+            mediaTooBig: '{0} is larger than 512 MB, the limit of the editor in a browser.',
+            mediaAdded: '{0} added to the project',
+            mediaAlready: '{0} is already in the project',
+            exporting: 'Sending {0} to your Drive…',
+            exported: 'Export saved in your Drive: {0}',
+            exportError: '{0} could not be stored in the Drive: it was downloaded instead.',
+            exportNotice: 'In a browser, FilmCraft cannot export MP4 (H.264) yet: export video as QuickTime (.mov: ProRes or MJPEG) or GIF, sound as WAV, MP3 or AAC. Exports are saved in your Drive.',
             close: 'Close'
         },
         fr: {
@@ -54,6 +64,16 @@ define([], function () {
             convertManual: 'Enregistrez le document (Ctrl+S) pour le garder en .{0}.',
             importNeeded: 'Ce {0} est vide : ouvrez un fichier de votre Drive, ou passez par Fichier › Importer.',
             pickFromDrive: 'Choisir dans le Drive',
+            addMedia: 'Ajouter des médias depuis le Drive',
+            loadingMedia: 'Chargement des médias ({0}/{1})…',
+            mediaMissing: 'Médias introuvables (supprimés du Drive ?) : {0}',
+            mediaTooBig: "{0} dépasse 512 Mo, la limite de l'éditeur dans un navigateur.",
+            mediaAdded: '{0} ajouté au projet',
+            mediaAlready: '{0} est déjà dans le projet',
+            exporting: 'Envoi de {0} vers votre Drive…',
+            exported: 'Export enregistré dans votre Drive : {0}',
+            exportError: "{0} n'a pas pu être déposé dans le Drive : il a été téléchargé.",
+            exportNotice: "Dans un navigateur, FilmCraft n'exporte pas encore en MP4 (H.264) : exportez la vidéo en QuickTime (.mov : ProRes ou MJPEG) ou en GIF, le son en WAV, MP3 ou AAC. Les exports sont enregistrés dans votre Drive.",
             close: 'Fermer'
         }
     };

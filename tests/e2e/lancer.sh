@@ -14,7 +14,7 @@
 set -eu
 
 IMAGE=$1
-TYPES=${2:-doc,sheet,presentation,pdfcraft,ouvrir}
+TYPES=${2:-doc,sheet,presentation,pdfcraft,ouvrir,filmcraft}
 DIR=$(cd "$(dirname "$0")" && pwd)
 PW_IMAGE=cryptpad-craft-e2e-runner:1
 docker image inspect "$PW_IMAGE" >/dev/null 2>&1 || docker build -q -t "$PW_IMAGE" "$DIR" >/dev/null

@@ -54,7 +54,8 @@ define([
         afterReady: null,       // action à lancer une fois l'app prête
         committing: false,
         pendingCommit: null,
-        loadToken: 0
+        loadToken: 0,
+        mediaCache: {}          // médias déchiffrés, par nom stable
     };
 
     var framework, common, metadataMgr, privateData, linkedModule;
@@ -163,28 +164,36 @@ define([
 
     var onAppReady = function () {
         APP.appReady = true;
-        showLoading(false);
-        var sent = Boolean(APP.pendingOpen);
-        if (APP.pendingOpen) {
-            var f = APP.pendingOpen;
-            APP.pendingOpen = null;
-            var copy = f.bytes.slice(); // on garde l'original : l'envoi transfère le tampon
-            postToApp({ type: DEF.craft + ':open', name: f.name, bytes: copy.buffer }, [copy.buffer]);
-        }
+        var f = APP.pendingOpen;
+        APP.pendingOpen = null;
         var after = APP.afterReady;
         APP.afterReady = null;
-        // Laisse à l'app le temps d'ouvrir le fichier reçu
-        setTimeout(function () {
-            if (framework.isReadOnly() && DEF.readView) {
-                exec(DEF.readView).catch(function () {});
+        // Projet de montage : ses médias d'abord, sous leur nom stable, le projet ensuite :
+        // il les retrouve ainsi à leur place (/files/<nom>) sans « MEDIA NOT FOUND ».
+        var media = (DEF.mediaImport && f) ? mediaList() : [];
+        sendMedia(media).then(function () {
+            showLoading(false);
+            if (f) {
+                var copy = f.bytes.slice(); // on garde l'original : l'envoi transfère le tampon
+                postToApp({ type: DEF.craft + ':open', name: f.name, bytes: copy.buffer }, [copy.buffer]);
             }
-            if (sent && !APP.docReadySent) {
-                // Pour « détruire après lecture » : CryptPad attend que le document soit affiché
-                APP.docReadySent = true;
-                common.getSframeChannel().event('EV_OO_DOC_READY');
-            }
-            if (typeof(after) === 'function') { after(); }
-        }, sent ? 800 : 300);
+            // Laisse à l'app le temps d'ouvrir le fichier reçu
+            setTimeout(function () {
+                if (DEF.notice && !APP.noticeShown && !framework.isReadOnly() && $banner.is(':hidden')) {
+                    APP.noticeShown = true;
+                    showBanner(t(DEF.notice), [], 'info');
+                }
+                if (framework.isReadOnly() && DEF.readView) {
+                    exec(DEF.readView).catch(function () {});
+                }
+                if (f && !APP.docReadySent) {
+                    // Pour « détruire après lecture » : CryptPad attend que le document soit affiché
+                    APP.docReadySent = true;
+                    common.getSframeChannel().event('EV_OO_DOC_READY');
+                }
+                if (typeof(after) === 'function') { after(); }
+            }, f ? 800 : 300);
+        });
     };
 
     var scheduleAutosave = function () {
@@ -210,7 +219,9 @@ define([
         var ext = Apps.extOf(name);
         var bytes = new Uint8Array(d.bytes);
         if (DEF.stored.indexOf(ext) === -1) {
-            // PDF, PNG, CSV… : une copie pour l'utilisateur, pas une version
+            // PDF, PNG, CSV… : une copie pour l'utilisateur, pas une version. Pour le
+            // montage, les exports (vidéo, image, son) vont dans le Drive.
+            if (DEF.mediaImport && common.isLoggedIn()) { return void exportToDrive(name, bytes); }
             download(bytes, name);
             return;
         }
@@ -221,7 +232,7 @@ define([
         }
         if (APP.firstVersionName && APP.firstVersionName === name) {
             APP.firstVersionName = null;
-            loadFrame({ name: name, bytes: bytes }, function () { commit(name, bytes); });
+            loadFrame({ name: name, bytes: bytes }, function () { commit(name, bytes).then(runAfterFirst); });
             return;
         }
         commit(name, bytes).then(function (ok) {
@@ -398,7 +409,7 @@ define([
             return nativeBytes().then(function (bytes) {
                 return new Promise(function (resolve) {
                     loadFrame({ name: name, bytes: bytes }, function () {
-                        commit(name, bytes).then(resolve);
+                        commit(name, bytes).then(runAfterFirst).then(resolve);
                     });
                 });
             });
@@ -415,8 +426,17 @@ define([
         }], 'info');
     };
 
+    // Ce qui doit suivre la création de la version 1 (ex. : la vidéo de départ)
+    var runAfterFirst = function (ok) {
+        var f = APP.afterFirstVersion;
+        APP.afterFirstVersion = null;
+        if (typeof(f) === 'function') { f(); }
+        return ok;
+    };
+
     // Document neuf : l'app crée un document vide et on en fait la version 1
-    var createFirstVersion = function () {
+    var createFirstVersion = function (then) {
+        APP.afterFirstVersion = then || null;
         var name = titleName();
         APP.loadedKey = 'blank';
         APP.currentName = name;
@@ -504,12 +524,24 @@ define([
     };
 
     // Ouvre un fichier venu d'ailleurs (import, fichier du Drive, modèle)
-    var adoptFile = function (name, bytes) {
+    var adoptFile = function (name, bytes, ref) {
         name = sanitize(Apps.baseName(name)) || titleName();
         var ext = Apps.extOf(name);
         if (DEF.stored.indexOf(ext) !== -1) {
             return commit(name, bytes).then(function () {
                 loadFrame({ name: name, bytes: bytes });
+            });
+        }
+        if (DEF.mediaImport) {
+            // Un média rejoint le projet ; venu de l'ordinateur, il est d'abord déposé
+            // dans le Drive pour que le projet garde une référence durable.
+            var r = ref ? Promise.resolve(ref) : uploadToDrive(name, bytes).then(function (href) {
+                return { href: href, name: name };
+            });
+            return r.then(function (res) {
+                return addMedia($.extend({ name: name }, res), bytes);
+            }, function (err) {
+                UI.warn(t('saveError', [String(err)]));
             });
         }
         // Format importé seulement (.doc, .ods, .ppt…) : l'app le convertit,
@@ -528,6 +560,168 @@ define([
         return Promise.resolve();
     };
 
+    // -------------------------------------------------- médias (montage)
+    // Le pad ne copie pas les médias : il garde des références aux fichiers du Drive
+    // (lien + clé), déchiffrés dans le navigateur à chaque ouverture.
+    var MEDIA_MAX = 512 * 1024 * 1024; // limite d'ouverture du pont hôte de FilmCraft
+    var mediaList = function () {
+        return (APP.content && APP.content.craft && APP.content.craft.media) || [];
+    };
+    var mediaKey = function (ref) {
+        var id = String(Files.blobId(ref.href, ref.password) || '').slice(0, 8);
+        var name = String(Apps.baseName(ref.name) || 'media').replace(/[^A-Za-z0-9._-]+/g, '_');
+        return id + '-' + name;
+    };
+    var mediaBytes = function (m) {
+        if (APP.mediaCache[m.key]) { return Promise.resolve(APP.mediaCache[m.key]); }
+        return Files.fetch(m.href, {
+            password: m.password,
+            fileHost: privateData.fileHost || privateData.origin
+        }).then(function (res) {
+            APP.mediaCache[m.key] = res.bytes;
+            return res.bytes;
+        });
+    };
+    var sendMedia = function (list) {
+        var missing = [];
+        var p = Promise.resolve();
+        list.forEach(function (m, i) {
+            p = p.then(function () {
+                showLoading(t('loadingMedia', [i + 1, list.length]));
+                return mediaBytes(m).then(function (bytes) {
+                    var copy = bytes.slice();
+                    postToApp({ type: DEF.craft + ':open', name: m.key, bytes: copy.buffer }, [copy.buffer]);
+                }, function (err) {
+                    console.error('CRAFT_MEDIA', m.name, err);
+                    missing.push(m.name);
+                });
+            });
+        });
+        return p.then(function () {
+            // L'import est asynchrone : envoyer le projet avant la fin le ferait importer
+            // les médias une seconde fois (doublons). On attend qu'ils soient tous là.
+            return waitForImports(list.length - missing.length);
+        }).then(function () {
+            if (missing.length) { showBanner(t('mediaMissing', [missing.join(', ')]), [], 'warning'); }
+        });
+    };
+    var countItems = function (node) {
+        var n = 0;
+        ((node && node.children) || []).forEach(function (c) {
+            n += c.children ? countItems(c) : 1;
+        });
+        return n;
+    };
+    var waitForImports = function (expected) {
+        if (expected <= 0) { return Promise.resolve(); }
+        var t0 = Date.now();
+        return new Promise(function (resolve) {
+            var check = function () {
+                exec('project.inspect').then(function (p) {
+                    if (countItems(p && p.root) >= expected || Date.now() - t0 > 120000) { return resolve(); }
+                    setTimeout(check, 300);
+                }, function () {
+                    if (Date.now() - t0 > 120000) { return resolve(); }
+                    setTimeout(check, 300);
+                });
+            };
+            check();
+        });
+    };
+    var addMedia = function (ref, bytes) {
+        if (!canSave() || !ref || !ref.href) { return Promise.resolve(false); }
+        var key = mediaKey(ref);
+        var list = mediaList();
+        if (list.some(function (m) { return m.key === key; })) {
+            UI.log(t('mediaAlready', [ref.name]));
+            return Promise.resolve(false);
+        }
+        showLoading(t('opening'));
+        var get = bytes ? Promise.resolve(bytes) : mediaBytes({ key: key, href: ref.href, password: ref.password });
+        return get.then(function (b) {
+            showLoading(false);
+            if (b.length > MEDIA_MAX) {
+                UI.warn(t('mediaTooBig', [ref.name]));
+                return false;
+            }
+            APP.mediaCache[key] = b;
+            var copy = b.slice();
+            postToApp({ type: DEF.craft + ':open', name: key, bytes: copy.buffer }, [copy.buffer]);
+            var c = APP.content = APP.content || emptyContent();
+            c.craft = $.extend({}, c.craft, {
+                media: list.concat([{
+                    key: key,
+                    href: ref.href,
+                    password: ref.password || undefined,
+                    name: ref.name,
+                    fileType: ref.fileType || undefined
+                }])
+            });
+            framework.localChange();
+            UI.log(t('mediaAdded', [ref.name]));
+            return true;
+        }, function (err) {
+            showLoading(false);
+            UI.warn(t('openError', [String(err)]));
+            return false;
+        });
+    };
+    var pickMedia = function () {
+        if (!canSave()) { return; }
+        common.openFilePicker({
+            types: ['file'],
+            where: ['root'],
+            filter: { fileType: ['video/', 'audio/', 'image/'] }
+        }, function (data) {
+            if (!data || data.type !== 'file' || !data.href) { return; }
+            addMedia({ href: data.href, password: data.password, name: data.name, fileType: data.fileType });
+        });
+    };
+
+    // Dépôt d'un fichier dans le Drive de l'utilisateur (un vrai fichier du Drive,
+    // pas un blob lié au pad) : médias venus de l'ordinateur, exports du montage
+    var uploadToDrive = function (name, bytes) {
+        return new Promise(function (resolve, reject) {
+            if (!APP.FMDrive) {
+                APP.FMDrive = common.createFileManager({
+                    noHandlers: true,
+                    body: $('body'),
+                    onUploaded: function (ev, data) {
+                        if (ev && typeof(ev.callback) === 'function') { ev.callback(data); }
+                    },
+                    onError: function (err) {
+                        var r = APP.driveReject;
+                        APP.driveReject = null;
+                        if (typeof(r) === 'function') { r(err || 'UPLOAD_ERROR'); }
+                    }
+                });
+            }
+            var blob = new Blob([bytes], { type: Apps.mime(Apps.extOf(name)) });
+            blob.name = name;
+            APP.driveReject = reject;
+            APP.FMDrive.handleFile(blob, {
+                callback: function (data) {
+                    APP.driveReject = null;
+                    if (data && data.url) { resolve(data.url); } else { reject('UPLOAD_NO_URL'); }
+                }
+            }, { name: name, owned: true });
+        });
+    };
+    var exportToDrive = function (name, bytes) {
+        setStatus('saving');
+        UI.log(t('exporting', [name]));
+        uploadToDrive(name, bytes).then(function (href) {
+            APP.lastExport = { name: name, href: href };
+            refreshStatus();
+            UI.log(t('exported', [name]));
+        }, function (err) {
+            console.error('CRAFT_EXPORT_DRIVE', err);
+            refreshStatus();
+            UI.warn(t('exportError', [name]));
+            download(bytes, name);
+        });
+    };
+
     // Un fichier du Drive (déchiffré dans le navigateur) devient le document
     var pickFromDrive = function () {
         if (!canSave()) { return; }
@@ -543,7 +737,9 @@ define([
                 password: data.password,
                 fileHost: privateData.fileHost || privateData.origin
             }).then(function (res) {
-                return adoptFile(data.name || res.name, res.bytes);
+                return adoptFile(data.name || res.name, res.bytes, {
+                    href: data.href, password: data.password, name: data.name || res.name
+                });
             }).catch(function (err) {
                 console.error('CRAFT_PICK', err);
                 showLoading(false);
@@ -558,6 +754,7 @@ define([
         framework = fw;
         APP.framework = fw; // pour le débogage et les tests
         APP.adoptFile = function (name, bytes) { return adoptFile(name, bytes); };
+        APP.addMedia = function (ref) { return addMedia(ref); };
         common = fw._.sfCommon;
         metadataMgr = fw._.cpNfInner.metadataMgr;
         privateData = metadataMgr.getPrivateData();
@@ -641,12 +838,22 @@ define([
                         return;
                     }
                 }
+                if (fromFile && fromFile.href && DEF.mediaImport &&
+                        DEF.stored.indexOf(Apps.extOf(fromFile.title)) === -1) {
+                    // « Ouvrir dans Montage vidéo » sur une vidéo : projet neuf qui la contient
+                    createFirstVersion(function () {
+                        addMedia({ href: fromFile.href, password: fromFile.password,
+                            name: fromFile.title, fileType: fromFile.fileType });
+                    });
+                    return;
+                }
                 if (fromFile && fromFile.href) {
                     Files.fetch(fromFile.href, {
                         password: fromFile.password,
                         fileHost: privateData.fileHost || privateData.origin
                     }).then(function (res) {
-                        adoptFile(fromFile.title || res.name, res.bytes);
+                        adoptFile(fromFile.title || res.name, res.bytes,
+                            { href: fromFile.href, password: fromFile.password, name: fromFile.title });
                     }, function (err) {
                         console.error('CRAFT_FROM_FILE', err);
                         createFirstVersion();
@@ -664,10 +871,10 @@ define([
 
         var $pick = common.createButton('', true, {
             icon: 'drive',
-            text: t('pickFromDrive'),
+            text: t(DEF.mediaImport ? 'addMedia' : 'pickFromDrive'),
             name: 'craftpick',
             hiddenReadOnly: true
-        }, pickFromDrive);
+        }, DEF.mediaImport ? pickMedia : pickFromDrive);
         fw._.toolbar.$drawer.append(UIElements.getEntryFromButton($pick));
 
         fw.start();

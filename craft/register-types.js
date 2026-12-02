@@ -75,7 +75,8 @@ types.forEach((t) => {
         control: Boolean(t.control),
         saveCmd: t.saveCmd === undefined ? 'file.save' : t.saveCmd,
         readView: t.readView || null,
-        mediaImport: Boolean(t.mediaImport)
+        mediaImport: Boolean(t.mediaImport),
+        notice: t.notice || null
     };
 });
 write('www/common/craft/types.js',

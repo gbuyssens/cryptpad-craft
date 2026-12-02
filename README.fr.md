@@ -21,6 +21,7 @@ l'historique, les modèles et le chiffrement de bout en bout.
 | Tableur | GridCraft | `.xlsx` |
 | Présentation | DeckCraft | `.pptx` (ou `.deckcraft`, le format propre de DeckCraft) |
 | PDF *(nouveau type)* | PdfCraft | `.pdf` |
+| Montage vidéo *(nouveau type)* | FilmCraft | projet `.fcproj` + médias du Drive |
 
 ## Fonctionnement
 
@@ -61,6 +62,24 @@ moment de les ranger dans le Drive (il y cherche un canal OnlyOffice) et referme
 canal temps réel de l'éditeur, si bien que rien ne serait jamais enregistré. La construction échoue si ces lignes changent en amont, plutôt que de
 produire une instance qui chargerait OnlyOffice sans rien dire.
 
+## Montage vidéo avec les médias du Drive
+
+Un document *Montage vidéo* est un projet FilmCraft (`.fcproj`, versionné comme les autres
+documents) plus une liste de **références vers des fichiers de votre Drive** : les médias ne
+sont jamais copiés.
+
+- **Fichier › Ajouter des médias depuis le Drive** ouvre le sélecteur de CryptPad (vidéo, son,
+  images).
+- À l'ouverture du projet, ses médias sont déchiffrés dans le navigateur et transmis à
+  FilmCraft sous un nom stable *avant* le projet : aucun n'apparaît hors ligne.
+- **Les exports vont dans votre Drive** (vidéos, images, sons), pas dans les téléchargements.
+- Clic droit sur une vidéo, un son ou une image du Drive → *Ouvrir dans Montage vidéo* crée un
+  projet qui le contient déjà.
+- Limites du build web 0.21 de FilmCraft : **pas d'export MP4** (son encodeur H.264 exige un
+  pool de threads que le navigateur ne fournit pas ; aucun encodeur H.265) : exportez la
+  vidéo en QuickTime (ProRes, MJPEG, DNxHR) ou en GIF, le son en WAV, MP3 ou AAC. Un fichier
+  est limité à 512 Mo. Un fichier supprimé du Drive apparaît manquant dans le projet.
+
 ## Confidentialité
 
 Tout l'intérêt de CryptPad est que le serveur ne voie jamais vos documents. Cette
@@ -99,7 +118,10 @@ traitement façon OnlyOffice pour le changement de mot de passe et les modèles)
 - `control` : l'app n'expose `window.<app>` qu'avec `?control` ;
 - `saveCmd` : commande de l'enregistrement automatique (`null` : Ctrl+S seulement) ;
 - `readView` : commande lancée pour les liens en lecture seule ; `icon` : une icône
-  Lucide fournie par CryptPad.
+  Lucide fournie par CryptPad ;
+- `mediaImport` : l'app assemble des médias (FilmCraft) : les fichiers acceptés autres que le
+  document rejoignent le projet, les exports sont déposés dans le Drive ;
+- `notice` : une clé de `i18n.js` affichée une fois en bandeau d'information.
 
 Ajouter ensuite le build web de l'app dans `craft/versions.txt`. Seules les apps qui
 implémentent le pont hôte Craft (`?host=parent`) peuvent être ajoutées ainsi.

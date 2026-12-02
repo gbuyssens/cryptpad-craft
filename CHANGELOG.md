@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 — 2026-12-02
+
+- New type: **Video editing**, edited with FilmCraft 0.21.0. The project is versioned like
+  the other documents; its media are references to files in the Drive, decrypted in the
+  browser and handed to FilmCraft before the project so that nothing is offline.
+- *Add media from the Drive*, exports stored in the Drive, *Open in Video editing* from a
+  video, sound or image of the Drive.
+- Known limit of FilmCraft's web build: no MP4/H.264 export (thread pool unavailable in the
+  browser); QuickTime, GIF and audio exports work. An information banner says so.
+- End-to-end test: 38/38.
+
 ## 0.2.1 — 2026-12-02
 
 - "Open in …" for files already uploaded to the Drive: one right-click entry per Craft app,

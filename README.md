@@ -21,6 +21,7 @@ encryption.
 | Spreadsheet | GridCraft | `.xlsx` |
 | Presentation | DeckCraft | `.pptx` (or DeckCraft's own `.deckcraft`) |
 | PDF *(new type)* | PdfCraft | `.pdf` |
+| Video editing *(new type)* | FilmCraft | `.fcproj` project + media from the Drive |
 
 ## How it works
 
@@ -57,6 +58,22 @@ when storing them in the Drive (looking for an OnlyOffice channel) and closes th
 realtime channel in the process, so nothing would ever be saved. The build fails if those lines
 change upstream, rather than producing an instance that silently loads OnlyOffice.
 
+## Video editing with media from the Drive
+
+A *Video editing* document is a FilmCraft project (`.fcproj`, versioned like the other
+documents) plus a list of **references to files in your Drive**; media are never copied.
+
+- **File › Add media from the Drive** opens CryptPad's file picker (video, audio, images).
+- When the project opens, its media are decrypted in the browser and handed to FilmCraft
+  under a stable name *before* the project, so nothing shows as offline.
+- **Exports go to your Drive** (videos, frames, sounds), not to the download folder.
+- Right-click a video, sound or image in the Drive → *Open in Video editing* creates a
+  project that already contains it.
+- Limits of FilmCraft's web build 0.21: **no MP4 export** (its H.264 encoder needs a thread
+  pool the browser does not provide; no H.265 encoder): export video as QuickTime
+  (ProRes, MJPEG, DNxHR) or GIF, sound as WAV, MP3 or AAC. A file is limited to 512 MB.
+  If a referenced file is deleted from the Drive, the project shows it as missing.
+
 ## Privacy
 
 The point of CryptPad is that the server never sees your documents. This integration
@@ -92,7 +109,10 @@ rules, OnlyOffice-like handling for password changes and templates).
   from the Drive or imports one);
 - `control`: the app only exposes `window.<app>` with `?control`;
 - `saveCmd`: command used for autosave (`null`: Ctrl+S only);
-- `readView`: command run for read-only links; `icon`: a Lucide icon shipped with CryptPad.
+- `readView`: command run for read-only links; `icon`: a Lucide icon shipped with CryptPad;
+- `mediaImport`: the app assembles media (FilmCraft): accepted files other than the
+  document join the project, exports are stored in the Drive;
+- `notice`: an `i18n.js` key shown once as an information banner.
 
 Then add the app's web build to `craft/versions.txt`. Only apps that implement the Craft
 host bridge (`?host=parent`) can be added this way.

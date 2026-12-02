@@ -16,6 +16,9 @@ Usage (navigateur dans l'espace réseau du conteneur CryptPad) :
 import asyncio
 import base64
 import json
+import math
+import struct
+import zlib
 import secrets
 import sys
 import time
@@ -24,9 +27,10 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1].rstrip("/")
 OUT = sys.argv[2]
-TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft", "ouvrir"]
+TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft", "ouvrir", "filmcraft"]
 SANDBOX = BASE.replace(":3000", ":3001")
-CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft", "pdfcraft": "pdfcraft"}
+CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft", "pdfcraft": "pdfcraft",
+         "filmcraft": "filmcraft"}
 TEXT = {"doc": "Bonjour CryptPad", "sheet": "Bonjour CryptPad", "presentation": "Bonjour CryptPad", "pdfcraft": "Bonjour CryptPad"}
 
 rapport = {"etapes": [], "console": []}
@@ -409,6 +413,134 @@ async def run_open_with(ctx, page):
     await newp.close()
 
 
+def png(w=320, h=180):
+    raw = b"".join(b"\x00" + b"".join(bytes([x * 255 // w, y * 255 // h, 160]) for x in range(w)) for y in range(h))
+
+    def chunk(t, d):
+        c = struct.pack(">I", len(d)) + t + d
+        return c + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def wav(seconds=2, rate=48000):
+    frames = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / rate))) for i in range(seconds * rate))
+    return (b"RIFF" + struct.pack("<I", 36 + len(frames)) + b"WAVEfmt " +
+            struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(frames)) + frames)
+
+
+UPLOAD_JS = """([b64, name, mime]) => new Promise((resolve) => {
+    const bin = atob(b64); const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) { u[i] = bin.charCodeAt(i); }
+    const common = APP.framework._.sfCommon;
+    const fm = common.createFileManager({ noHandlers: true,
+        onUploaded: (ev, data) => { if (ev && ev.callback) { ev.callback(data); } } });
+    const blob = new Blob([u], { type: mime }); blob.name = name;
+    fm.handleFile(blob, { callback: (data) => resolve(data && data.url) }, { name: name, owned: true });
+})"""
+
+
+async def run_film(ctx, page):
+    typ = "filmcraft"
+    await page.goto(f"{BASE}/{typ}/")
+    fr = await inner(page, typ)
+    create = fr.locator(".cp-creation-create button").first
+    try:
+        await create.wait_for(state="visible", timeout=30000)
+        await create.click()
+    except Exception:  # noqa: BLE001
+        pass
+    fr = await inner(page, typ)
+    await wait_rev(fr, 1, timeout=240)
+    v1 = await fr.evaluate("() => ({name: APP.content.craft.name, rev: APP.content.craft.rev})")
+    note("montage : version 1 (projet vide) créée", v1["name"].endswith(".fcproj"), **v1)
+    url = page.url
+
+    # Deux médias déposés dans le Drive, puis ajoutés au projet
+    h_png = await fr.evaluate(UPLOAD_JS, [base64.b64encode(png()).decode(), "image-test.png", "image/png"])
+    h_wav = await fr.evaluate(UPLOAD_JS, [base64.b64encode(wav()).decode(), "son-test.wav", "audio/wav"])
+    for href, name, mime in ((h_png, "image-test.png", "image/png"), (h_wav, "son-test.wav", "audio/wav")):
+        await fr.evaluate("(r) => APP.addMedia(r)", {"href": href, "name": name, "fileType": mime})
+        await asyncio.sleep(2)
+    nmedia = await fr.evaluate("() => (APP.content.craft.media || []).length")
+    proj = await craft(fr, typ, "project.inspect")
+    items = [c.get("item") for c in (proj.get("root", {}).get("children", []) if isinstance(proj, dict) else [])]
+    note("montage : médias du Drive ajoutés au projet", nmedia == 2 and len(items) == 2, references=nmedia, elements=len(items))
+
+    # Séquence, enregistrement
+    seq = await craft(fr, typ, "file.newSequenceFromClip", {"items": items[:1]})
+    await asyncio.sleep(2)
+    await craft(fr, typ, "file.save")
+    await wait_rev(fr, 2)
+    proj1 = await craft(fr, typ, "project.inspect")
+    n1 = len(proj1.get("root", {}).get("children", [])) if isinstance(proj1, dict) else -1
+    note("montage : séquence créée et projet enregistré (version 2)", True, sequence=str(seq)[:80], elements=n1)
+    await page.screenshot(path=f"{OUT}/montage-1-projet.png")
+
+    # Réouverture : les médias reviennent du Drive, rien ne manque
+    await page.goto("about:blank")
+    await page.goto(url)
+    fr = await inner(page, typ)
+    await wait_app(fr)
+    await asyncio.sleep(4)
+    missing = await craft(fr, typ, "media.findMissing")
+    proj2 = await craft(fr, typ, "project.inspect")
+    n2 = len(proj2.get("root", {}).get("children", [])) if isinstance(proj2, dict) else -1
+    note("montage : rouvert sans média manquant ni doublon", isinstance(missing, dict) and missing.get("missing") == [] and n2 == n1,
+         manquants=str(missing)[:120], elements_avant=n1, elements_apres=n2)
+    await page.screenshot(path=f"{OUT}/montage-2-rouvert.png")
+
+    # Export vidéo : déposé dans le Drive (le MP4/H.264 de FilmCraft web 0.21 est cassé en amont,
+    # on exporte en QuickTime MJPEG)
+    exp = await craft(fr, typ, "file.exportMedia", {"path": "Montage.mov", "format": "mjpeg"})
+    try:
+        await fr.wait_for_function("() => APP.lastExport && APP.lastExport.href", timeout=300000)
+        info = await fr.evaluate("""() => new Promise((res) => require(['/common/craft/files.js'], (F) =>
+            F.fetch(APP.lastExport.href).then((r) => res({name: APP.lastExport.name, taille: r.bytes.length,
+                ftyp: String.fromCharCode.apply(null, r.bytes.slice(4, 8))}), (e) => res({erreur: String(e)}))))""")
+        note("montage : export vidéo (.mov) déposé dans le Drive", info.get("ftyp") == "ftyp", **info)
+    except Exception:  # noqa: BLE001
+        note("montage : export vidéo (.mov) déposé dans le Drive", False, commande=str(exp)[:200])
+
+    # Drive : « Ouvrir dans Montage vidéo » sur un son
+    await page.goto(f"{BASE}/drive/")
+    drv = None
+    for _ in range(60):
+        drv = next((f for f in page.frames if "/drive/inner.html" in f.url), None)
+        if drv:
+            break
+        await asyncio.sleep(0.5)
+    item = drv.locator(".cp-app-drive-element-row, .cp-app-drive-element").filter(has_text="son-test.wav").first
+    await item.wait_for(state="visible", timeout=60000)
+    await item.click(button="right")
+    menu = drv.locator("a.cp-app-drive-context-openinfilmcraft").first
+    try:
+        await menu.wait_for(state="visible", timeout=10000)
+    except Exception:  # noqa: BLE001
+        note("montage : « Ouvrir dans Montage vidéo » au clic droit", False)
+        return
+    async with ctx.expect_page() as pinfo:
+        await menu.click()
+    newp = await pinfo.value
+    f2 = await inner(newp, typ)
+    c2 = f2.locator(".cp-creation-create button").first
+    try:
+        await c2.wait_for(state="visible", timeout=20000)
+        await c2.click()
+    except Exception:  # noqa: BLE001
+        pass
+    f2 = await inner(newp, typ)
+    try:
+        await f2.wait_for_function("() => APP.content && APP.content.craft && (APP.content.craft.media || []).length === 1 && APP.content.craft.rev >= 1", timeout=180000)
+        ok = True
+    except Exception:  # noqa: BLE001
+        ok = False
+    st = await f2.evaluate("() => ({rev: APP.content && APP.content.craft && APP.content.craft.rev, media: (APP.content && APP.content.craft && APP.content.craft.media || []).map(m => m.name)})")
+    note("montage : « Ouvrir dans Montage vidéo » crée un projet avec ce son", ok, **st)
+    await newp.screenshot(path=f"{OUT}/montage-3-ouvrir-avec.png")
+    await newp.close()
+
+
 async def main():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"])
@@ -434,6 +566,8 @@ async def main():
                         await run_pdf(ctx, page)
                     elif typ == "ouvrir":
                         await run_open_with(ctx, page)
+                    elif typ == "filmcraft":
+                        await run_film(ctx, page)
                     else:
                         await run_type(ctx, page, typ)
                 except Exception as exc:  # noqa: BLE001

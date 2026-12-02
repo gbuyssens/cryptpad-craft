@@ -56,7 +56,9 @@ grep -v '^[[:space:]]*#' "$LIST" | while read -r app version sha; do
         b=$(basename "$f")
         sed -i "s#\./$b\([\"']\)#./$b?ver=$version\1#g" "$dest/index.html"
     done
-    grep -q "_bg\.wasm?ver=$version" "$dest/index.html" || {
+    # Au moins le glue JS doit être versionné (certaines apps, comme FilmCraft, laissent
+    # le glue charger lui-même le .wasm : celui-là est alors revalidé à chaque ouverture)
+    grep -q "?ver=$version" "$dest/index.html" || {
         echo "réécriture de $app/index.html impossible : le format du build a changé" >&2
         exit 1
     }
