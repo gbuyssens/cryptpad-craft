@@ -102,7 +102,17 @@ body.cp-app-craft {
         color: #2a1a4a;
         border-bottom: 1px solid rgba(0, 0, 0, 0.1);
         .cp-app-craft-pen-text { flex: 1; }
-        .btn { white-space: nowrap; }
+        // Couleurs fixées : la barre est claire dans les deux thèmes, le bouton aussi
+        // doit l'être, sinon le thème sombre lui donne un texte clair illisible (#9)
+        .btn {
+            white-space: nowrap;
+            background: #5b3db0 !important;
+            color: #ffffff !important;
+            border: 1px solid #4a2f96 !important;
+            text-transform: none;
+            &:hover, &:focus { background: #4a2f96 !important; }
+            &[disabled] { background: #d9d0f0 !important; color: #2a1a4a !important; border-color: #b9a9e3 !important; }
+        }
     }
     // Quelqu'un d'autre a la main : l'éditeur suit sans pouvoir être modifié
     #cp-app-craft-lock {
@@ -136,7 +146,14 @@ body.cp-app-craft {
         &[data-level="error"] { background: #fde2e1; color: #5a1410; }
 
         .cp-app-craft-banner-text { flex: 1; }
-        .btn { white-space: nowrap; }
+        .btn { white-space: nowrap; text-transform: none; }
+        // Bandeau clair dans les deux thèmes : boutons aux couleurs fixées (#9)
+        .btn-primary {
+            background: #2f4fc7 !important; color: #ffffff !important; border: 1px solid #2440a8 !important;
+        }
+        .btn-default {
+            background: #ffffff !important; color: #1a2a4a !important; border: 1px solid rgba(26, 42, 74, 0.45) !important;
+        }
         .cp-app-craft-banner-close {
             border: 0;
             background: transparent;

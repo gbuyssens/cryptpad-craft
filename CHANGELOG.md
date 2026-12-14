@@ -25,6 +25,8 @@
   loads the latest version, for at most a minute.
 - The chat and the user list open beside the editor again, as in CryptPad's other apps,
   instead of under it ([#8](https://github.com/gbuyssens/cryptpad-craft/issues/8)).
+- The *Ask to edit* button and the banners' buttons stay readable with CryptPad's dark
+  theme ([#9](https://github.com/gbuyssens/cryptpad-craft/issues/9)).
 
 ## 0.5.0 — 2026-12-14
 
