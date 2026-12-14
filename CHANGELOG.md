@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (branch `dev`)
+## 0.6.0 — 2026-12-14
 
 - **Presence** ([#2](https://github.com/gbuyssens/cryptpad-craft/issues/2)): under the title,
   who is editing the document right now, shared on CryptPad's encrypted cursor channel.
