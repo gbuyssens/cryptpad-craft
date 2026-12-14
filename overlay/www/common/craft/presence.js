@@ -24,6 +24,8 @@ define([], function () {
     var PEER_STALE_MS = 45 * 1000;   // un pair silencieux depuis ce délai est parti
     var HEARTBEAT_MS = 15 * 1000;    // republication de l'état (nouveaux arrivants)
     var TICK_MS = 2 * 1000;
+    var RESERVE_MS = 60 * 1000;      // une main demandée reste réservée au demandeur ce délai
+                                     // (le temps de charger la dernière version), puis se libère
 
     var create = function (opts) {
         // opts : { framework, metadataMgr, hasUnsaved(), upToDate(), isReadOnly(),
@@ -39,6 +41,7 @@ define([], function () {
         var requester = null;    // nom de qui m'a demandé la main
         var lastHolder = null;   // détenteur précédent (pour signaler un passage de main)
         var lastNotice = null;   // message ponctuel à afficher
+        var reservedSeen = {};   // demande (id:horodatage) -> depuis quand elle attend une main libre
 
         var now = function () { return Date.now(); };
         var myId = function () { return opts.metadataMgr.getNetfluxId(); };
@@ -83,6 +86,24 @@ define([], function () {
             return since < p.since || (since === p.since && myId() < p.id);
         };
 
+        // Main libre et demandée : elle est réservée à la plus ancienne demande en cours
+        // (issue #7 : sans cela, l'ancien détenteur la reprenait à la frappe suivante,
+        // pendant que le demandeur chargeait la dernière version)
+        var reservation = function () {
+            if (mine || otherHolder()) { return null; }
+            var t = now();
+            var cands = alive().filter(function (p) { return p.request && !p.pen; })
+                .map(function (p) { return { id: p.id, name: p.name, at: p.request }; });
+            if (requestAt) { cands.push({ id: myId(), name: null, at: requestAt, me: true }); }
+            cands = cands.filter(function (c) {
+                var k = c.id + ':' + c.at;
+                if (!reservedSeen[k]) { reservedSeen[k] = t; }
+                return t - reservedSeen[k] < RESERVE_MS;
+            });
+            cands.sort(function (a, b) { return (a.at - b.at) || (a.id < b.id ? -1 : 1); });
+            return cands[0] || null;
+        };
+
         var take = function () {
             mine = true;
             since = now();
@@ -102,11 +123,17 @@ define([], function () {
 
         var state = function () {
             var holder = otherHolder();
+            var res = holder ? null : reservation();
+            var passingTo = res && !res.me ? res : null;
+            var yielding = mine && releaseAfterSave;
             var editors = alive().filter(function (p) { return p.editing || p.pen; });
             return {
                 mine: mine,
-                holder: holder,                  // { name, color, ... } ou null
-                locked: Boolean(holder) && !opts.isReadOnly(),
+                holder: holder || passingTo,     // { name, ... } ou null
+                passing: Boolean(passingTo),     // la main passe à quelqu'un qui l'a demandée
+                yielding: yielding,              // on m'a demandé la main : je la cède
+                reservedForMe: Boolean(res && res.me),
+                locked: (Boolean(holder) || Boolean(passingTo) || yielding) && !opts.isReadOnly(),
                 asked: Boolean(requestAt),
                 requester: requester,
                 editors: editors,
@@ -141,12 +168,19 @@ define([], function () {
                 if (releaseAfterSave && !opts.hasUnsaved()) { release(); }
                 else if (!opts.hasUnsaved() && now() - lastActivity > PEN_IDLE_MS) { release(); }
             }
-            // Ma demande, ou des modifications restées en attente (prise simultanée
-            // perdue) : je prends la main dès qu'elle est libre
+            // Main libre : elle revient d'abord à la demande en cours la plus ancienne,
+            // une fois la dernière version chargée (sinon on modifierait une version
+            // périmée) ; sans demande, à qui a des modifications restées en attente
+            // (prise simultanée perdue)
             holder = otherHolder();
-            // (sur demande, seulement une fois la dernière version chargée : sinon on
-            // modifierait une version périmée)
-            if (!mine && !holder && ((requestAt && opts.upToDate()) || opts.hasUnsaved())) { take(); }
+            if (!mine && !holder) {
+                var res = reservation();
+                if (res && res.me) {
+                    if (opts.upToDate()) { take(); }
+                } else if (!res && opts.hasUnsaved()) {
+                    take();
+                }
+            }
             // Passage de main à signaler
             var name = holder ? holder.name : null;
             if (name && lastHolder && name !== lastHolder) { lastNotice = lastNotice || { key: 'penTaken', name: name }; }
@@ -202,6 +236,8 @@ define([], function () {
                 if (mine) { publish(); return true; }
                 var holder = otherHolder();
                 if (holder) { evaluate(); return false; }
+                var res = reservation();
+                if (res && (!res.me || !opts.upToDate())) { evaluate(); return false; }
                 take();
                 evaluate();
                 return true;

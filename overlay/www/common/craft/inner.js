@@ -208,14 +208,18 @@ define([
         // aria-live réannoncée sans cesse gêneraient)
         if (!$pen) { $pen = $('#cp-app-craft-pen'); }
         var text = null, actions = [];
-        if (st.locked && APP.dirty) {
+        if (st.yielding) {
+            text = t('penRequested', [st.requester]);
+        } else if (st.locked && APP.dirty) {
             text = t('penConflict', [st.holder.name]);
+        } else if (st.locked && st.passing) {
+            text = t('penPassing', [st.holder.name]);
         } else if (st.locked) {
             text = t('penHeldBy', [st.holder.name]);
             actions.push(st.asked ? { label: t('penAsked'), disabled: true }
                 : { label: t('penAsk'), onClick: function () { Pen.ask(); } });
-        } else if (st.mine && st.requester) {
-            text = t('penRequested', [st.requester]);
+        } else if (st.reservedForMe && !st.mine) {
+            text = t('penComing');
         }
         var sig = JSON.stringify([text, actions.map(function (a) { return [a.label, Boolean(a.disabled)]; })]);
         if (sig === APP.penSig) {
@@ -238,6 +242,13 @@ define([
             $pen.hide();
         }
         if (st.notice) { UI.log(t(st.notice.key, [st.notice.name])); }
+        // La main m'est réservée : charger tout de suite la dernière version, sans
+        // attendre le délai du suivi en direct, pour la prendre au plus vite (#7)
+        if (st.reservedForMe && isBehind() && APP.docOpen && !APP.dirty) {
+            APP.lastFollowLoad = 0;
+            clearTimeout(APP.followTimer);
+            showCurrent();
+        }
         // Main reçue avec des modifications en attente : l'autosave reprend. Seulement
         // au moment où on la reçoit : ce rendu revient toutes les 2 s, et relancer
         // le minuteur à chaque fois l'empêcherait de jamais se déclencher.

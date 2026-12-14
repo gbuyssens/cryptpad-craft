@@ -413,9 +413,14 @@ async def run_collab(browser, page):
                 sig: APP.penSig, pen: APP.pen.debug() })""")
             rapport["console"].append(f"[diag avant demande {nom}] " + json.dumps(d))
     await fb.locator("#cp-app-craft-pen button").first.click()
-    sb, ok_b = await wait_pen(fb, lambda s: s["mine"] and not s["inert"], timeout=40)
-    sa, ok_a = await wait_pen(fa, lambda s: s["locked"] and s["inert"], timeout=20)
-    note("collaboration : B demande la main et l'obtient, A passe en suivi", ok_a and ok_b, a=sa, b=sb)
+    # A est verrouillé dès la demande et ne peut pas reprendre la main en tapant (#7)
+    sa, ok_lock = await wait_pen(fa, lambda s: s["locked"] and s["inert"], timeout=15)
+    await type_in_app(page, fa, " je tente")
+    sb, ok_b = await wait_pen(fb, lambda s: s["mine"] and not s["inert"], timeout=90)
+    sa, ok_a = await wait_pen(fa, lambda s: s["locked"] and s["inert"] and not s["mine"], timeout=20)
+    a_sale = await fa.evaluate("() => APP.dirty")
+    note("collaboration : B demande la main et l'obtient, A verrouillé dès la demande ne la reprend pas",
+         ok_lock and ok_a and ok_b and not a_sale, a=sa, b=sb, a_modifie=a_sale)
 
     # B modifie, A reçoit
     await wait_app(fb)

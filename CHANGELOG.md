@@ -19,6 +19,10 @@
   guidelines, security policy with private vulnerability reporting, issue templates (bug
   report, feature request, routing to the Craft apps and to CryptPad) and pull request
   template ([#5](https://github.com/gbuyssens/cryptpad-craft/issues/5)).
+- Ask to edit now always hands the pen over ([#7](https://github.com/gbuyssens/cryptpad-craft/issues/7)):
+  the holder is locked as soon as someone asks, their changes are saved, and the pen stays
+  reserved for the person who asked (everyone else sees "passing to …") while their editor
+  loads the latest version, for at most a minute.
 
 ## 0.5.0 — 2026-12-14
 
