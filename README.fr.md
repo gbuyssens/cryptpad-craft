@@ -296,6 +296,13 @@ pour ajouter une app.
   de chaque app.
 - `tests/fixtures/` : fichiers d'exemple de FigCraft et CADCraft (voir `SOURCES.md`).
 
+## Contribuer
+
+Signalements, idées et pull requests sont les bienvenus, en français ou en anglais : lisez
+le [guide de contribution](CONTRIBUTING.md) (où signaler quoi, branches, tests) et le
+[code de conduite](CODE_OF_CONDUCT.md). Les failles de sécurité se signalent en privé,
+comme l'explique la [politique de sécurité](SECURITY.md).
+
 ## Auteur
 
 <p>

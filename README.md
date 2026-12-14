@@ -268,6 +268,13 @@ Craft app's host bridge outside CryptPad: start there before adding an app.
   redistributed here; their licenses and notices are kept next to each app.
 - `tests/fixtures/`: example files from FigCraft and CADCraft (see `SOURCES.md`).
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome, in English or in French: read the
+[contributing guidelines](CONTRIBUTING.md) (where to report what, branches, tests) and the
+[code of conduct](CODE_OF_CONDUCT.md). Report security vulnerabilities privately, as the
+[security policy](SECURITY.md) explains.
+
 ## Author
 
 <p>

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/gbuyssens/cryptpad-craft/security/advisories/new
+    about: Privately, never in a public issue.
+  - name: A problem inside a Craft editor
+    url: https://github.com/storytold
+    about: Formatting, rendering or features of WordCraft, GridCraft, DeckCraft, PdfCraft, FilmCraft, FigCraft or CADCraft belong to the app's repository.
+  - name: A problem in CryptPad itself
+    url: https://github.com/cryptpad/cryptpad/issues
+    about: If it also happens without this integration.

@@ -1,0 +1,32 @@
+name: Feature request
+description: An idea to improve the integration of the Craft apps into CryptPad.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A feature of an editor itself (a new chart type in GridCraft, a tool in CADCraft…) belongs to the app's repository under [storytold](https://github.com/storytold). Ideas about how the apps live inside CryptPad belong here.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: The proposal keeps documents encrypted in the browser and sends nothing to a third party.
+          required: true

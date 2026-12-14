@@ -1,0 +1,75 @@
+name: Bug report
+description: Something does not work in the integration of the Craft apps into CryptPad.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Before you start:
+        - a **security vulnerability** must be reported privately: see the [security policy](https://github.com/gbuyssens/cryptpad-craft/blob/main/SECURITY.md);
+        - a problem **inside an editor** (formatting, rendering, a missing feature of WordCraft, GridCraft…) belongs to the app's repository under [storytold](https://github.com/storytold);
+        - never paste a document link: it contains the key that decrypts the document.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a CAD drawing
+        2. Draw a line without pressing Ctrl+S
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Document type
+      multiple: true
+      options:
+        - Document (WordCraft)
+        - Spreadsheet (GridCraft)
+        - Presentation (DeckCraft)
+        - PDF (PdfCraft)
+        - Video editing (FilmCraft)
+        - Interface design (FigCraft)
+        - CAD drawing (CADCraft)
+        - Drive / file viewer
+        - Build or install
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: cryptpad-craft version
+      placeholder: "0.5.0"
+    validations:
+      required: true
+  - type: input
+    id: cryptpad
+    attributes:
+      label: CryptPad version
+      placeholder: "2026.10.2"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: "Firefox 146 on Debian 13"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots, browser console or server logs
+      description: Remove any document link, key, user name or address before pasting.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: The same problem does not happen in the Craft app on its own (otherwise, report it to the app's repository).

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (branch `dev`)
+
+- Community health files: code of conduct (Contributor Covenant 2.1), contributing
+  guidelines, security policy with private vulnerability reporting, issue templates (bug
+  report, feature request, routing to the Craft apps and to CryptPad) and pull request
+  template ([#5](https://github.com/gbuyssens/cryptpad-craft/issues/5)).
+
 ## 0.5.0 — 2026-12-14
 
 - CryptPad **2026.10.2** (security fixes of 2026.10.1 and 2026.10.2; was 2026.10.0).
