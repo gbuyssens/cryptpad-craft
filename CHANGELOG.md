@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 — unreleased (branch `dev`)
+## 0.5.0 — 2026-12-14
 
 - CryptPad **2026.10.2** (security fixes of 2026.10.1 and 2026.10.2; was 2026.10.0).
 - WordCraft **0.21.0** (was 0.19.1): bundled Inter as default font, so new documents no longer
