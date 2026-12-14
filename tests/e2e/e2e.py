@@ -393,7 +393,10 @@ async def run_collab(browser, page):
     found = await file_contains(fb, "Alice tape") if ok else False
     note("collaboration : B suit en direct la version enregistrée par A", ok and bool(found), b_charge=ok, dans=found)
 
-    # A continue d'écrire ; B demande la main : A enregistre puis la lui passe
+    # A continue d'écrire ; B demande la main : A enregistre puis la lui passe. B doit
+    # avoir fini de charger avant qu'A écrive : sinon, sous charge, A rend la main pour
+    # inactivité (60 s) avant que B ait pu la demander.
+    await wait_app(fb)
     await type_in_app(page, fa, " encore")
     try:
         await fa.wait_for_function("() => APP.dirty", timeout=20000)
@@ -404,7 +407,6 @@ async def run_collab(browser, page):
         actif: document.activeElement && (document.activeElement.id || document.activeElement.tagName) })""")
     sb, okb = await wait_pen(fb, lambda s: s["locked"], timeout=20)
     note("collaboration : A reprend la main en écrivant de nouveau, B repasse en suivi", da.get("dirty") is True and okb, a=da, b=sb)
-    await wait_app(fb)
     sb, okb = await wait_pen(fb, lambda s: s["locked"] and "Demander" in s["bar"], timeout=20)
     if not okb:
         for nom, f in (("A", fa), ("B", fb)):
@@ -452,10 +454,13 @@ async def run_collab(browser, page):
         await page.screenshot(path=f"{OUT}/collab-chat.png")
         cote = bool(geo) and abs(geo["chat"][1] - geo["editeur"][1]) < 50 and (
             geo["chat"][0] + geo["chat"][2] <= geo["editeur"][0] + 2 or geo["chat"][0] >= geo["editeur"][0] + geo["editeur"][2] - 2)
-        note("collaboration : la discussion s'ouvre à côté de l'éditeur", cote, **(geo or {}))
-        await fa.locator("#cp-toolbar-chat-drawer-open button").first.click(timeout=10000)
     except Exception as exc:  # noqa: BLE001
-        note("collaboration : la discussion s'ouvre à côté de l'éditeur", False, erreur=repr(exc)[:200])
+        cote, geo = False, {"erreur": repr(exc)[:200]}
+    note("collaboration : la discussion s'ouvre à côté de l'éditeur", cote, **(geo or {}))
+    try:  # refermer la discussion : simple confort pour la suite
+        await fa.locator("#cp-toolbar-chat-drawer-open button").first.click(timeout=5000)
+    except Exception:  # noqa: BLE001
+        pass
 
     # Inactivité : la main se libère, plus personne n'est verrouillé
     sa, ok_a = await wait_pen(fa, lambda s: not s["locked"] and not s["inert"], timeout=120)
