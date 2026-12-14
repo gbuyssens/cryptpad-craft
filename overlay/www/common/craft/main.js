@@ -43,6 +43,19 @@ define([
             messaging: true,
             addRpc: function (sframeChan, Cryptpad) {
                 Cryptpad.otherPadAttrs = channels;
+                // Modifications pas encore enregistrées dans un fichier (l'app les a,
+                // le serveur pas encore) : le navigateur demande confirmation avant de
+                // quitter la page, et l'enregistrement part aussitôt. Ici, dans la page
+                // principale, car un cadre isolé ne peut pas toujours afficher ce dialogue.
+                var unsaved = false;
+                sframeChan.on('EV_CRAFT_UNSAVED', function (state) { unsaved = Boolean(state); });
+                window.addEventListener('beforeunload', function (e) {
+                    if (!unsaved) { return; }
+                    sframeChan.event('EV_CRAFT_SAVE_NOW');
+                    e.preventDefault();
+                    e.returnValue = '';
+                    return '';
+                });
             },
             getPropChannels: function () { return channels; },
             integration: isIntegration,

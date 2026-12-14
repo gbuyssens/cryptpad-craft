@@ -77,9 +77,13 @@ l'historique, les modèles et le chiffrement de bout en bout.
   via le host bridge des apps Craft (`?host=parent`) : l'app ouvre le fichier qu'on
   lui transmet et renvoie chaque fichier qu'elle enregistre.
 - **Enregistrement.** Ctrl+S dans l'éditeur crée une version. Un document modifié est
-  enregistré automatiquement au bout d'une minute, et quand l'onglet passe en
-  arrière-plan. Les exports (PDF, PNG, CSV…) sont téléchargés, jamais enregistrés
-  comme versions.
+  aussi enregistré automatiquement quelques secondes après la modification, et quand
+  l'onglet passe en arrière-plan ; les autosaves rapprochées d'une même personne se
+  remplacent, pour que l'historique garde des versions utiles. L'état affiché sous le
+  titre est celui du fichier (*Modifications non enregistrées*, *Enregistrement…*,
+  *Enregistré à …*), pas seulement celui du pad, et quitter la page avec des
+  modifications non enregistrées demande confirmation et lance l'enregistrement. Les
+  exports (PDF, PNG, CSV…) sont téléchargés, jamais enregistrés comme versions.
 - **Travail à plusieurs.** CryptPad affiche qui est dans le document. Quand quelqu'un
   enregistre, les autres reçoivent aussitôt la nouvelle version ou, s'ils ont des
   modifications non enregistrées, un bandeau qui leur évite de perdre leur travail.
@@ -171,7 +175,9 @@ droits, gestion façon OnlyOffice du changement de mot de passe et des modèles)
 - `saveAsCmd` : la commande « Enregistrer sous » de l'app, `$name` étant le nom du fichier
   (`file.saveAs` par défaut) ;
 - `afterOpen` : commande lancée après l'ouverture d'un fichier, dont le résultat est ignoré
-  (CADCraft nomme le dessin avec `saveas` pour que son `qsave` fonctionne).
+  (CADCraft nomme le dessin avec `saveas` pour que son `qsave` fonctionne) ;
+- `busyCheck` : commande dont la réponse numérique, si elle est positive, repousse
+  l'autosave (CADCraft : `getvar CMDACTIVE`, pour ne pas interrompre un tracé en cours).
 
 `firstVersion` peut aussi valoir `app` : l'utilisateur crée le fichier dans l'app (ou en ouvre
 un depuis le Drive) et son premier enregistrement devient la version 1 (cas de FigCraft, qui

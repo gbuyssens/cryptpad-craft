@@ -226,7 +226,13 @@
           "path": "$name"
         }
       ],
-      "saveCmd": "qsave"
+      "saveCmd": "qsave",
+      "busyCheck": [
+        "getvar",
+        {
+          "name": "CMDACTIVE"
+        }
+      ]
     }
   ]
 }

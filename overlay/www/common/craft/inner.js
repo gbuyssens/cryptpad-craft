@@ -38,7 +38,11 @@ define([
     if (!DEF) { throw new Error('CRAFT_UNKNOWN_TYPE ' + TYPE); }
 
     var MAX_VERSIONS = 10;          // comme les points de contrôle OnlyOffice
-    var AUTOSAVE_MS = 60 * 1000;    // enregistrement auto après une minute de modifications
+    var AUTOSAVE_MS = 4 * 1000;     // enregistrement auto quelques secondes après une modification
+    // Les enregistrements automatiques d'une même personne, rapprochés, remplacent la
+    // version automatique précédente au lieu d'en créer une : sans cela, à quelques
+    // secondes d'intervalle, les 10 versions de l'historique ne couvriraient qu'une minute.
+    var COALESCE_MS = 10 * 60 * 1000;
     var t = I18n.make(Messages._languageUsed);
     var saveAs = (typeof(FileSaver) === 'function' && FileSaver) || window.saveAs;
 
@@ -54,6 +58,8 @@ define([
         afterReady: null,       // action à lancer une fois l'app prête
         committing: false,
         pendingCommit: null,
+        autoPending: 0,         // heure de la demande d'autosave en attente de réponse (0 : aucune)
+        unsavedSent: null,      // dernier état « non enregistré » transmis à la page principale
         loadToken: 0,
         mediaCache: {}          // médias déchiffrés, par nom stable
     };
@@ -107,15 +113,30 @@ define([
         var text = '';
         if (state === 'saving') { text = t('saving'); }
         else if (state === 'saved') { text = t('savedAt', [fmtTime(extra || Date.now())]); }
-        else if (state === 'dirty') { text = t('unsaved'); }
+        else if (state === 'dirty') { text = t(DEF.saveCmd ? 'unsaved' : 'unsavedCtrlS'); }
+        else if (state === 'offline') { text = t('offline'); }
         else if (state === 'readonly') { text = t('readOnlyShort'); }
         else if (state === 'error') { text = t('saveErrorShort'); }
         $status.attr('data-state', state || '').text(text);
     };
+    // Le travail que l'app a et que le serveur n'a pas encore
+    var hasUnsaved = function () {
+        if (framework && framework.isReadOnly()) { return false; }
+        return Boolean(APP.dirty || APP.committing || APP.pendingCommit || APP.mediaSyncing || APP.syncing);
+    };
+    var notifyUnsaved = function () {
+        var state = hasUnsaved();
+        if (state === APP.unsavedSent || !common) { return; }
+        APP.unsavedSent = state;
+        common.getSframeChannel().event('EV_CRAFT_UNSAVED', state);
+    };
+    // Remplace l'indicateur de CryptPad sous le titre, qui ne dit que si le pad est
+    // synchronisé : « Enregistré » ne doit s'afficher que si le fichier l'est.
     var refreshStatus = function () {
+        notifyUnsaved();
         if (framework && framework.isReadOnly()) { return setStatus('readonly'); }
         if (APP.committing || APP.mediaSyncing || APP.syncing) { return setStatus('saving'); }
-        if (APP.dirty) { return setStatus('dirty'); }
+        if (APP.dirty) { return setStatus(framework && framework.isLocked() ? 'offline' : 'dirty'); }
         var c = APP.content && APP.content.craft;
         if (c && c.savedAt) { return setStatus('saved', c.savedAt); }
         setStatus('');
@@ -246,14 +267,46 @@ define([
         });
     };
 
+    // Valeur numérique d'une réponse de l'app (getvar CMDACTIVE : nombre, chaîne ou objet)
+    var numberOf = function (r) {
+        if (typeof(r) === 'number') { return r; }
+        if (typeof(r) === 'string') { return Number(r) || 0; }
+        if (r && typeof(r) === 'object') {
+            var keys = ['value', 'CMDACTIVE', 'cmdactive', 'result'];
+            for (var i = 0; i < keys.length; i++) {
+                if (r[keys[i]] !== undefined) { return numberOf(r[keys[i]]); }
+            }
+        }
+        return 0;
+    };
+    // Autosave ; si l'app signale une commande en cours (busyCheck, ex. un tracé dans
+    // CADCraft), on attend qu'elle se termine plutôt que de l'interrompre.
+    var autoSave = function () {
+        if (!DEF.busyCheck) { return void requestSave(); }
+        exec(DEF.busyCheck[0], DEF.busyCheck[1]).then(function (r) {
+            if (numberOf(r) > 0 && APP.dirty) {
+                APP.autoTimer = setTimeout(autoSave, AUTOSAVE_MS);
+                return;
+            }
+            requestSave();
+        }, function () { requestSave(); });
+    };
     var scheduleAutosave = function () {
         clearTimeout(APP.autoTimer);
         if (!APP.dirty || !canSave() || !DEF.saveCmd) { return; }
-        APP.autoTimer = setTimeout(function () { requestSave(); }, AUTOSAVE_MS);
+        APP.autoTimer = setTimeout(autoSave, AUTOSAVE_MS);
     };
     var requestSave = function () {
+        clearTimeout(APP.autoTimer);
         if (!APP.dirty || !canSave() || !APP.docOpen || !DEF.saveCmd) { return; }
-        exec(DEF.saveCmd).catch(function (e) { console.warn('CRAFT_AUTOSAVE', e); });
+        // Une demande à la fois : le fichier rendu contiendra toutes les modifications
+        // faites jusque-là ; les suivantes relanceront l'autosave (message dirty).
+        if (APP.autoPending && Date.now() - APP.autoPending < 15000) { return; }
+        APP.autoPending = Date.now();
+        exec(DEF.saveCmd).catch(function (e) {
+            APP.autoPending = 0;
+            console.warn('CRAFT_AUTOSAVE', e);
+        });
     };
 
     var onDirty = function (dirty) {
@@ -268,6 +321,8 @@ define([
         var name = Apps.baseName(d.name) || APP.currentName || titleName();
         var ext = Apps.extOf(name);
         var bytes = new Uint8Array(d.bytes);
+        var auto = Boolean(APP.autoPending);
+        APP.autoPending = 0;
         if (APP.ignoreSaveName && name === APP.ignoreSaveName) {
             APP.ignoreSaveName = null; // copie rendue par afterOpen
             return;
@@ -289,7 +344,7 @@ define([
             loadFrame({ name: name, bytes: bytes }, function () { commit(name, bytes).then(runAfterFirst); });
             return;
         }
-        commit(name, bytes).then(function (ok) {
+        commit(name, bytes, { auto: auto }).then(function (ok) {
             // Contrat craft-web-host : une app qui numérote ses enregistrements (id)
             // ne se considère enregistrée qu'à réception de <app>:saved.
             if (ok && d.id !== undefined) { postToApp({ type: DEF.craft + ':saved', id: d.id }); }
@@ -320,6 +375,7 @@ define([
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'hidden') { requestSave(); }
     });
+    window.addEventListener('pagehide', function () { requestSave(); });
 
     // ----------------------------------------------------- versions (blobs)
 
@@ -364,16 +420,23 @@ define([
         });
     };
 
-    var doCommit = function (name, bytes) {
+    var doCommit = function (name, bytes, opts) {
+        opts = opts || {};
         APP.committing = true;
         refreshStatus();
         return upload(name, bytes).then(function (href) {
             var c = APP.content = APP.content || emptyContent();
             c.hashes = c.hashes || {};
             var last = Files.lastCheckpoint(c);
-            var idx = (last ? last.index : 0) + 1;
+            // Autosave qui suit de près une autre autosave de la même personne : elle
+            // la remplace (l'ancien fichier est retiré des blobs liés au prochain
+            // alignement, comme une version sortie de l'historique).
+            var replace = Boolean(opts.auto && last && last.cp.auto && c.craft &&
+                c.craft.savedBy === userName() && Date.now() - (c.craft.savedAt || 0) < COALESCE_MS);
+            var idx = replace ? last.index : (last ? last.index : 0) + 1;
             var rtChannel = Hash.createChannelId();
             c.hashes[idx] = { file: href, rtChannel: rtChannel, version: Apps.CP_VERSION };
+            if (opts.auto) { c.hashes[idx].auto = true; }
             var keys = Object.keys(c.hashes).map(Number).sort(function (a, b) { return a - b; });
             while (keys.length > MAX_VERSIONS) { delete c.hashes[keys.shift()]; }
             c.craft = $.extend({}, c.craft, {
@@ -403,14 +466,15 @@ define([
 
     // Enregistre une version ; les demandes rapprochées sont fusionnées (la plus
     // récente gagne). Résout true si CETTE demande a abouti.
-    var commit = function (name, bytes) {
+    var commit = function (name, bytes, opts) {
         if (APP.committing) {
             if (APP.pendingCommit) { APP.pendingCommit.resolve(false); }
             return new Promise(function (resolve) {
-                APP.pendingCommit = { name: name, bytes: bytes, resolve: resolve };
+                APP.pendingCommit = { name: name, bytes: bytes, opts: opts, resolve: resolve };
+                refreshStatus();
             });
         }
-        return doCommit(name, bytes).then(function () {
+        return doCommit(name, bytes, opts).then(function () {
             APP.committing = false;
             refreshStatus();
             return true;
@@ -423,7 +487,7 @@ define([
         }).then(function (ok) {
             var next = APP.pendingCommit;
             APP.pendingCommit = null;
-            if (next) { commit(next.name, next.bytes).then(next.resolve); }
+            if (next) { commit(next.name, next.bytes, next.opts).then(next.resolve); }
             return ok;
         });
     };
@@ -908,8 +972,12 @@ define([
             APP.template = data;
         });
 
+        // L'état du fichier prend la place de « Enregistré » de CryptPad, sous le titre
         $status = $(h('span.cp-app-craft-status', { 'aria-live': 'polite' }));
-        fw._.toolbar.$bottomL.append($status);
+        var $title = fw._.toolbar.title;
+        if ($title && $title.length) { $title.append($status); $title.addClass('cp-app-craft-has-status'); }
+        else { fw._.toolbar.$bottomL.append($status); }
+        common.getSframeChannel().on('EV_CRAFT_SAVE_NOW', function () { requestSave(); });
 
         fw.onContentUpdate(function (newContent) {
             APP.content = clone(newContent);

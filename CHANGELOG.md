@@ -6,6 +6,19 @@
 - WordCraft **0.21.0** (was 0.19.1): bundled Inter as default font, so new documents no longer
   ask for the missing Aptos font; automation commands refuse unknown parameters.
 - FigCraft **0.20.0** (was 0.19.0), FilmCraft **0.21.1** (was 0.21.0).
+- **Saved means saved.** The state under the title is now the file's own: *Unsaved changes*
+  as soon as the app has changes, *Saving…*, then *Saved at …* only once the new version is
+  on the server. CryptPad's own indicator only reflected the pad's sync and said *Saved*
+  while the drawing or text was not: CAD lines were lost when leaving without Ctrl+S
+  ([#1](https://github.com/gbuyssens/cryptpad-craft/issues/1)).
+- Autosave a few seconds after a change (was one minute); close automatic saves by the
+  same person replace each other in the history (10 minutes window).
+- Leaving the page with unsaved changes asks for confirmation (`beforeunload`, set from
+  the outer page) and starts the save at once.
+- `busyCheck` in `types.json`: CADCraft's autosave waits for the end of a drawing command
+  (`getvar CMDACTIVE`) instead of interrupting it.
+- Tests: a real typing scenario without Ctrl+S (state, leave confirmation, autosave, text
+  back after reload) and a CAD line drawn without Ctrl+S.
 
 ## 0.4.2 — 2026-12-14
 

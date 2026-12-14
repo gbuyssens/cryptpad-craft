@@ -116,7 +116,19 @@ body.cp-app-craft {
         white-space: nowrap;
 
         &[data-state="dirty"]::before { content: "● "; color: #c77700; }
-        &[data-state="error"] { color: #b3261e; opacity: 1; }
+        &[data-state="dirty"] { opacity: 1; }
+        &[data-state="error"], &[data-state="offline"] { color: #b3261e; opacity: 1; }
+    }
+    // Sous le titre, l'état du fichier remplace l'indicateur « Enregistré » de CryptPad
+    // (qui ne reflète que la synchronisation du pad, pas le fichier de l'app).
+    .cp-toolbar-title.cp-app-craft-has-status {
+        & > .cp-toolbar-spinner { display: none !important; }
+        & > .cp-app-craft-status {
+            display: block;
+            margin: 0;
+            font-size: inherit;
+            align-self: auto;
+        }
     }
 }
 

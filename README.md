@@ -71,9 +71,13 @@ passwords, history, templates and end-to-end encryption.
 - **The editor** runs in a same-origin iframe inside CryptPad's sandbox, using the
   Craft apps' host bridge (`?host=parent`): the app opens the file it is given and
   hands back every file it saves.
-- **Saving.** Ctrl+S in the editor creates a version. An unsaved document is saved
-  automatically after one minute and when the tab goes to the background. Exports
-  (PDF, PNG, CSV…) are downloaded, never stored as versions.
+- **Saving.** Ctrl+S in the editor creates a version. A modified document is also saved
+  automatically a few seconds after the change, and when the tab goes to the background;
+  close automatic saves by the same person replace each other, so the history keeps
+  meaningful versions. The state shown under the title is the file's own (*Unsaved
+  changes*, *Saving…*, *Saved at …*), not just the pad's, and leaving the page with
+  unsaved changes asks for confirmation and starts the save. Exports (PDF, PNG, CSV…)
+  are downloaded, never stored as versions.
 - **Several people at once.** CryptPad shows who is in the document. When someone
   saves, the others get the new version immediately, or, if they have unsaved
   changes, a banner instead of losing their work. **There is no real-time
@@ -153,7 +157,9 @@ rules, OnlyOffice-like handling for password changes and templates).
 - `hostParams`: parameters added to the app's URL (FigCraft: `save=managed`, confirmed saves);
 - `saveAsCmd`: the app's "save as" command, `$name` being the file name (default `file.saveAs`);
 - `afterOpen`: a command run after a file is opened, whose output is ignored (CADCraft names
-  the drawing with `saveas` so that its quick save works).
+  the drawing with `saveas` so that its quick save works);
+- `busyCheck`: a command whose numeric answer, when above zero, postpones the autosave
+  (CADCraft: `getvar CMDACTIVE`, so that a drawing command in progress is not interrupted).
 
 `firstVersion` can also be `app`: the user creates the file in the app (or opens one from
 the Drive) and its first save becomes version 1 (FigCraft, which has no scripting API in the

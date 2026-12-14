@@ -29,8 +29,8 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1].rstrip("/")
 OUT = sys.argv[2]
-TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "pdfcraft", "ouvrir", "filmcraft",
-                                                       "figcraft", "cadcraft"]
+TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "autosave", "pdfcraft", "ouvrir",
+                                                       "filmcraft", "figcraft", "cadcraft"]
 SANDBOX = BASE.replace(":3000", ":3001")
 CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft", "pdfcraft": "pdfcraft",
          "filmcraft": "filmcraft", "figcraft": "figcraft", "cadcraft": "cadcraft"}
@@ -239,6 +239,88 @@ async def run_type(ctx, page, typ):
         typ,
     )
     note(f"{typ} : export du Drive", exp.get("zip") is True, **exp)
+
+
+async def ui_status(fr):
+    return await fr.evaluate("""() => { const s = document.querySelector('.cp-toolbar-title .cp-app-craft-status');
+        return s ? [s.getAttribute('data-state'), s.textContent] : null; }""")
+
+
+async def run_autosave(ctx, page):
+    """Sans Ctrl+S : l'état affiché sous le titre est celui du fichier (pas celui du pad),
+    quitter la page avec des modifications non enregistrées demande confirmation et lance
+    l'enregistrement, et l'autosave enregistre en quelques secondes."""
+    typ = "doc"
+    page = await ctx.new_page()  # page à part : on la « ferme » pour tester le départ
+    await page.goto(f"{BASE}/{typ}/")
+    fr = await inner(page, typ)
+    create = fr.locator(".cp-creation-create button").first
+    try:
+        await create.wait_for(state="visible", timeout=30000)
+        await create.click()
+    except Exception:  # noqa: BLE001
+        pass
+    fr = await inner(page, typ)
+    await wait_rev(fr, 1)
+    await wait_app(fr)
+    await asyncio.sleep(2)
+    url = page.url
+    r0 = await rev(fr)
+    spinner = await fr.evaluate("() => { const s = document.querySelector('.cp-toolbar-spinner'); return s ? getComputedStyle(s).display : 'absent'; }")
+    # Frappe réelle dans l'app (vaut aussi activation utilisateur pour le navigateur)
+    box = await fr.locator("#cp-app-craft-frame").bounding_box()
+    await page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.55)
+    await page.keyboard.type("Sans Ctrl S")
+    await fr.wait_for_function("() => APP.dirty", timeout=15000)
+    st = await ui_status(fr)
+    note("autosave : sous le titre, « non enregistré » au lieu du « Saved » de CryptPad",
+         bool(st) and st[0] == "dirty" and spinner == "none", etat=st, indicateur_cryptpad=spinner)
+
+    dialogs = []
+
+    async def on_dialog(d):
+        dialogs.append(d.type)
+        await d.dismiss()
+    envoye = await fr.evaluate("() => APP.unsavedSent")
+    diag = await page.evaluate("""() => { const e = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(e);
+        return { prevenu: e.defaultPrevented,
+                 activation: navigator.userActivation ? navigator.userActivation.hasBeenActive : null }; }""")
+    page.on("dialog", on_dialog)
+    # Fermer l'onglet comme le ferait l'utilisateur (gestionnaires beforeunload exécutés)
+    await page.close(run_before_unload=True)
+    await asyncio.sleep(2)
+    page.remove_listener("dialog", on_dialog)
+    note("autosave : quitter avec des modifications non enregistrées demande confirmation",
+         "beforeunload" in dialogs and not page.is_closed(), dialogues=dialogs, page_principale=diag, etat_envoye=envoye)
+    if page.is_closed():
+        return
+
+    await wait_rev(fr, r0 + 1, timeout=60)
+    await fr.wait_for_function("() => !APP.dirty && !APP.committing", timeout=30000)
+    st = await ui_status(fr)
+    await asyncio.sleep(6)
+    versions = await fr.evaluate("""() => Object.keys(APP.content.hashes).map(Number).sort((a, b) => a - b)
+        .map((k) => k + (APP.content.hashes[k].auto ? ':auto' : ':manuel'))""")
+    note("autosave : version enregistrée sans Ctrl+S, état « enregistré »", bool(st) and st[0] == "saved",
+         etat=st, rev=await rev(fr), versions=versions)
+    note("autosave : enregistrements automatiques rapprochés regroupés en une seule version",
+         versions == ["1:manuel", "2:auto"], versions=versions)
+
+    dialogs.clear()
+    page.on("dialog", on_dialog)
+    await page.close(run_before_unload=True)
+    await asyncio.sleep(2)
+    ferme = page.is_closed()
+    page = await ctx.new_page()
+    await page.goto(url)
+    fr = await inner(page, typ)
+    await wait_app(fr)
+    await asyncio.sleep(2)
+    found = await file_contains(fr, "Sans Ctrl S")
+    note("autosave : départ sans confirmation une fois enregistré, texte retrouvé au retour",
+         ferme and not dialogs and bool(found) and not str(found).startswith("ERR"), dans=found, dialogues=dialogs)
+    await page.close()
 
 
 def mini_pdf(text):
@@ -654,6 +736,15 @@ async def run_fig(ctx, page):
     await page.mouse.move(box["x"] + box["width"] * 0.58, box["y"] + box["height"] * 0.55)
     await page.mouse.up()
     await asyncio.sleep(1)
+    try:
+        await fr.wait_for_function("() => APP.dirty", timeout=10000)
+    except Exception:  # noqa: BLE001
+        pass
+    st = await ui_status(fr)
+    prevenu = await page.evaluate("""() => { const e = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(e); return e.defaultPrevented; }""")
+    note("design : modifié sans Ctrl+S, état « Ctrl+S » sous le titre et départ signalé",
+         bool(st) and st[0] == "dirty" and prevenu, etat=st, depart_signale=prevenu)
     await page.keyboard.press("Control+s")
     try:
         await wait_rev(fr, 2, timeout=60)
@@ -664,6 +755,25 @@ async def run_fig(ctx, page):
     st = await fr.evaluate("() => ({rev: APP.content.craft.rev, dirty: APP.dirty, name: APP.content.craft.name})")
     note("design : modification + Ctrl+S → version 2, confirmée à FigCraft", ok, **st)
     await page.screenshot(path=f"{OUT}/design-1.png")
+
+
+def entity_count(r):
+    """Nombre d'entités d'un drawing.inspect, quelle que soit la forme de la réponse."""
+    if isinstance(r, dict):
+        for k in ("count", "entityCount", "entities"):
+            v = r.get(k)
+            if isinstance(v, int):
+                return v
+            if isinstance(v, list):
+                return len(v)
+        for v in r.values():
+            if isinstance(v, dict):
+                n = entity_count(v)
+                if n:
+                    return n
+    if isinstance(r, list):
+        return len(r)
+    return 0
 
 
 async def run_cad(ctx, page):
@@ -703,6 +813,47 @@ async def run_cad(ctx, page):
     note("DAO : plan importé puis enregistré sous son nom", st2["name"] == "appartement.dxf", **st2)
     await page.screenshot(path=f"{OUT}/dao-1.png")
 
+    # Le cas signalé : un tracé sans Ctrl+S. Tant que la commande LINE est en cours,
+    # l'autosave attend (elle l'interromprait) ; à la fin de la commande, il enregistre.
+    await fr.wait_for_function("() => !APP.dirty && !APP.committing", timeout=30000)
+    r0 = await fr.evaluate("() => APP.content.craft.rev")
+    n0 = entity_count(await craft(fr, typ, "drawing.inspect", {}))
+    box = await fr.locator("#cp-app-craft-frame").bounding_box()
+    cx, cy = box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5
+    await page.mouse.click(cx, cy)
+    await page.keyboard.press("Escape")
+    await page.keyboard.type("line")
+    await page.keyboard.press("Enter")
+    await asyncio.sleep(0.5)
+    for dx, dy in ((-80, -40), (60, -60), (30, 50)):
+        await page.mouse.click(cx + dx, cy + dy)
+        await asyncio.sleep(0.4)
+    active = await craft(fr, typ, "getvar", {"name": "CMDACTIVE"})
+    try:
+        await fr.wait_for_function("() => APP.dirty", timeout=10000)
+        sale = True
+    except Exception:  # noqa: BLE001
+        sale = False
+    await asyncio.sleep(10)
+    r1 = await fr.evaluate("() => APP.content.craft.rev")
+    active2 = await craft(fr, typ, "getvar", {"name": "CMDACTIVE"})
+    st = await ui_status(fr)
+    note("DAO : pendant un tracé, état « non enregistré » et l'autosave attend la fin de la commande",
+         sale and r1 == r0 and bool(st) and st[0] == "dirty", cmdactive=active, cmdactive_apres=active2, rev=r1, etat=st)
+    await page.screenshot(path=f"{OUT}/dao-2-trace.png")
+    await page.keyboard.press("Escape")
+    try:
+        await wait_rev(fr, r0 + 1, timeout=60)
+        await fr.wait_for_function("() => !APP.dirty && !APP.committing", timeout=30000)
+        enr = True
+    except Exception:  # noqa: BLE001
+        enr = False
+    fr = await reload_pad(page, typ, url)
+    await asyncio.sleep(4)
+    n1 = entity_count(await craft(fr, typ, "drawing.inspect", {}))
+    note("DAO : tracé enregistré sans Ctrl+S à la fin de la commande, retrouvé au retour", enr and n1 > n0,
+         entites_avant=n0, entites_apres=n1)
+
 
 async def main():
     async with async_playwright() as pw:
@@ -735,6 +886,8 @@ async def main():
                         await run_fig(ctx, page)
                     elif typ == "cadcraft":
                         await run_cad(ctx, page)
+                    elif typ == "autosave":
+                        await run_autosave(ctx, page)
                     else:
                         await run_type(ctx, page, typ)
                 except Exception as exc:  # noqa: BLE001

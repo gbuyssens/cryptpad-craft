@@ -80,6 +80,7 @@ types.forEach((t) => {
         hostParams: t.hostParams || null,
         saveAsCmd: t.saveAsCmd || ['file.saveAs', { path: '$name' }],
         afterOpen: t.afterOpen || null,
+        busyCheck: t.busyCheck || null,
         viewer: Boolean(t.viewer)
     };
 });
