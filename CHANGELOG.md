@@ -23,6 +23,8 @@
   the holder is locked as soon as someone asks, their changes are saved, and the pen stays
   reserved for the person who asked (everyone else sees "passing to …") while their editor
   loads the latest version, for at most a minute.
+- The chat and the user list open beside the editor again, as in CryptPad's other apps,
+  instead of under it ([#8](https://github.com/gbuyssens/cryptpad-craft/issues/8)).
 
 ## 0.5.0 — 2026-12-14
 

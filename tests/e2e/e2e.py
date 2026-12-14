@@ -439,6 +439,24 @@ async def run_collab(browser, page):
     found = await file_contains(fa, "Bob ajoute") if ok else False
     note("collaboration : A suit en direct la version enregistrée par B", ok and bool(found), dans=found)
 
+    # La discussion s'ouvre à côté de l'éditeur, pas dessous (#8)
+    try:
+        await fa.locator("#cp-toolbar-chat-drawer-open button").first.click(timeout=10000)
+        await asyncio.sleep(1.5)
+        geo = await fa.evaluate("""() => { const d = document.querySelector('.cp-toolbar-chat-drawer');
+            const m = document.getElementById('cp-app-craft-main');
+            if (!d || !m || !d.offsetParent) { return null; }
+            const a = d.getBoundingClientRect(), b = m.getBoundingClientRect();
+            return { chat: [Math.round(a.x), Math.round(a.y), Math.round(a.width), Math.round(a.height)],
+                     editeur: [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)] }; }""")
+        await page.screenshot(path=f"{OUT}/collab-chat.png")
+        cote = bool(geo) and abs(geo["chat"][1] - geo["editeur"][1]) < 50 and (
+            geo["chat"][0] + geo["chat"][2] <= geo["editeur"][0] + 2 or geo["chat"][0] >= geo["editeur"][0] + geo["editeur"][2] - 2)
+        note("collaboration : la discussion s'ouvre à côté de l'éditeur", cote, **(geo or {}))
+        await fa.locator("#cp-toolbar-chat-drawer-open button").first.click(timeout=10000)
+    except Exception as exc:  # noqa: BLE001
+        note("collaboration : la discussion s'ouvre à côté de l'éditeur", False, erreur=repr(exc)[:200])
+
     # Inactivité : la main se libère, plus personne n'est verrouillé
     sa, ok_a = await wait_pen(fa, lambda s: not s["locked"] and not s["inert"], timeout=120)
     sb, ok_b = await wait_pen(fb, lambda s: not s["mine"], timeout=10)

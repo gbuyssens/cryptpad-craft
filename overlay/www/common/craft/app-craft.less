@@ -37,12 +37,20 @@ body.cp-app-craft {
         display: none !important;
     }
 
+    // Rangée : panneaux de CryptPad (discussion, participants) puis l'éditeur (#8)
     #cp-app-craft-editor {
         flex: 1;
         display: flex;
-        flex-flow: column;
         min-height: 0;
         overflow: hidden;
+    }
+    #cp-app-craft-main {
+        flex: 1;
+        display: flex;
+        flex-flow: column;
+        min-width: 0;
+        min-height: 0;
+        position: relative;
     }
 
     .cp-app-craft-stage {

@@ -1217,7 +1217,9 @@ define([
     // DOM de l'éditeur, à la place de celui d'OnlyOffice
     $('#cp-app-oo-container').remove();
     $('body').addClass('cp-app-craft');
-    var editor = h('div#cp-app-craft-editor', [
+    // Le conteneur (rangée) reçoit aussi les panneaux de CryptPad (discussion, liste des
+    // participants), insérés devant l'éditeur comme dans #cp-app-oo-container (#8)
+    var editor = h('div#cp-app-craft-editor', [ h('div#cp-app-craft-main', [
         h('div#cp-app-craft-pen', { role: 'status', 'aria-live': 'polite' }),
         h('div#cp-app-craft-banner', { role: 'status' }),
         h('div.cp-app-craft-stage', [
@@ -1232,7 +1234,7 @@ define([
                 h('span.cp-app-craft-loading-text')
             ])
         ])
-    ]);
+    ]) ]);
     $('body').append(editor);
     $frame = $('#cp-app-craft-frame');
     $loading = $('#cp-app-craft-loading');
