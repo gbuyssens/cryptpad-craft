@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Sonde FilmCraft : projet, médias importés par le pont hôte, réouverture, export.
 
     python3 sonde-film.py http://127.0.0.1:8770 /sortie
@@ -104,17 +106,29 @@ async def main():
         else:
             rep["save"] = "aucun"
             fcproj = None
-        # 3. Export vidéo
-        n1 = await page.evaluate("window.__saves.length")
-        rep["export"] = await ex(page, "file.exportMedia", {"path": "export-test.mp4"})
-        s2 = await poll(page, f"window.__saves.length > {n1} && lastSave()", 120)
-        if s2:
-            raw2 = base64.b64decode(s2["b64"])
-            rep["export_save"] = {"name": s2["name"], "saveAs": s2["saveAs"], "taille": len(raw2), "ftyp": raw2[4:8].decode("latin1")}
-            with open(f"{OUT}/export-test.mp4", "wb") as fh:
-                fh.write(raw2)
-        rep["log_1"] = await page.evaluate("window.__log.map(e => e.type + (e.name ? ' ' + e.name : ''))")
-
+        # 3. Export vidéo : plusieurs chemins
+        items = [c["item"] for c in rep["inspect_1"]["root"]["children"]]
+        rep["seq"] = await ex(page, "file.newSequenceFromClip", {"items": items[:1]})
+        await asyncio.sleep(2)
+        for cmd, params in (("file.exportMedia", {"path": "a.mov", "format": "mjpeg"}),
+                            ("file.exportMedia", {"path": "b.mov", "format": "prores"}),
+                            ("file.exportMedia", {"path": "c.mxf", "format": "dnxhr"}),
+                            ("file.exportMedia", {"path": "d.mp4", "format": "hevc"}),
+                            ("file.exportMedia", {"path": "e.wav", "format": "wav"}),
+                            ("file.exportMedia", {"path": "f.mp3", "format": "mp3"}),
+                            ("file.exportMedia", {"path": "g.m4a", "format": "aac"}),
+                            ("file.exportMedia", {"path": "h.gif", "format": "gif", "width": 640})):
+            n1 = await page.evaluate("window.__saves.length")
+            r = await ex(page, cmd, params)
+            s2 = await poll(page, f"window.__saves.length > {n1} && lastSave()", 90)
+            key = cmd + ":" + params["path"]
+            if s2:
+                raw2 = base64.b64decode(s2["b64"])
+                rep[key] = {"retour": str(r)[:150], "name": s2["name"], "taille": len(raw2), "debut": raw2[:12].hex()}
+            else:
+                rep[key] = {"retour": str(r)[:300], "save": None}
+                if "queue" in cmd:
+                    rep["queue_list"] = await ex(page, "export.queue.list")
         # 4. Réouverture : médias d'abord, puis le projet
         if fcproj:
             await fresh(page)

@@ -1,31 +1,70 @@
-# cryptpad-craft
+<p align="center">
+  <img src="docs/images/banner.svg" alt="cryptpad-craft : la suite bureautique de CryptPad propulsée par les apps Craft d'ArtCraft" width="100%">
+</p>
 
-**Les apps Document, Tableur et Présentation de CryptPad, propulsées par
-[WordCraft](https://github.com/storytold/wordcraft),
-[GridCraft](https://github.com/storytold/gridcraft) et
-[DeckCraft](https://github.com/storytold/deckcraft) d'ArtCraft au lieu d'OnlyOffice.**
+<p align="center">
+  <a href="LICENSE"><img alt="Licence : AGPL-3.0-or-later" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-6366f1"></a>
+  <a href="https://github.com/cryptpad/cryptpad"><img alt="CryptPad 2026.10.0" src="https://img.shields.io/badge/CryptPad-2026.10.0-0d9488"></a>
+  <a href="#les-apps"><img alt="7 apps Craft" src="https://img.shields.io/badge/apps%20Craft-7-a855f7"></a>
+  <a href="#tests"><img alt="Tests de bout en bout : 49 sur 49" src="https://img.shields.io/badge/tests%20de%20bout%20en%20bout-49%2F49-16a34a"></a>
+  <a href="#confidentialité"><img alt="Aucune télémétrie" src="https://img.shields.io/badge/t%C3%A9l%C3%A9m%C3%A9trie-aucune-334155"></a>
+</p>
 
-*[English version](README.md)*
+<p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
 CryptPad fournit sa suite bureautique par OnlyOffice : lourd à installer, et
 optionnel depuis 2024. Les apps Craft sont des éditeurs bureautiques libres, écrits
 en Rust, qui tournent dans le navigateur en WebAssembly et lisent et écrivent
-nativement le `.docx`, le `.xlsx` et le `.pptx`. Ce projet les branche dans
-CryptPad : les trois entrées bureautiques du Drive ouvrent un éditeur Craft, et tout
-le reste reste CryptPad : le Drive, le partage, les droits, les mots de passe,
-l'historique, les modèles et le chiffrement de bout en bout.
+nativement le `.docx`, le `.xlsx` et le `.pptx`. **cryptpad-craft les branche dans
+CryptPad** : les trois entrées bureautiques du Drive ouvrent un éditeur Craft, quatre
+autres apps Craft deviennent de nouveaux types de documents, et tout le reste reste
+CryptPad : le Drive, le partage, les droits, les mots de passe, l'historique, les
+modèles et le chiffrement de bout en bout.
+
+<p align="center">
+  <img src="docs/images/drive-new.png" alt="Le Drive de CryptPad et son menu Nouveau : Document, Tableur, Présentation, PDF, Montage vidéo, Design d'interface et DAO" width="100%">
+</p>
+
+## Les apps
 
 | App CryptPad | Éditeur | Enregistré en |
 |---|---|---|
-| Document | WordCraft | `.docx` (aussi `.odt`, `.rtf`) |
-| Tableur | GridCraft | `.xlsx` |
-| Présentation | DeckCraft | `.pptx` (ou `.deckcraft`, le format propre de DeckCraft) |
-| PDF *(nouveau type)* | PdfCraft | `.pdf` |
-| Montage vidéo *(nouveau type)* | FilmCraft | projet `.fcproj` + médias du Drive |
-| Design d'interface *(nouveau type)* | FigCraft | `.figcraft` |
-| Dessin technique (DAO) *(nouveau type)* | CADCraft | `.dxf` (aussi `.dwg`) |
+| Document | [WordCraft](https://github.com/storytold/wordcraft) | `.docx` (aussi `.odt`, `.rtf`) |
+| Tableur | [GridCraft](https://github.com/storytold/gridcraft) | `.xlsx` |
+| Présentation | [DeckCraft](https://github.com/storytold/deckcraft) | `.pptx` (ou `.deckcraft`, le format propre de DeckCraft) |
+| PDF *(nouveau type)* | [PdfCraft](https://github.com/storytold/pdfcraft) | `.pdf` |
+| Montage vidéo *(nouveau type)* | [FilmCraft](https://github.com/storytold/filmcraft) | projet `.fcproj` + médias du Drive |
+| Design d'interface *(nouveau type)* | [FigCraft](https://github.com/storytold/figcraft) | `.figcraft` |
+| Dessin technique (DAO) *(nouveau type)* | [CADCraft](https://github.com/storytold/cadcraft) | `.dxf` (aussi `.dwg`) |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/document.png" alt="Un manuel ouvert dans WordCraft, dans CryptPad"><p align="center"><b>Document</b> · WordCraft</p></td>
+    <td width="50%"><img src="docs/images/spreadsheet.png" alt="Un budget ouvert dans GridCraft, dans CryptPad"><p align="center"><b>Tableur</b> · GridCraft</p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/presentation.png" alt="Une présentation ouverte dans DeckCraft, dans CryptPad"><p align="center"><b>Présentation</b> · DeckCraft</p></td>
+    <td><img src="docs/images/pdf.png" alt="Une lettre d'information PDF ouverte dans PdfCraft, dans CryptPad"><p align="center"><b>PDF</b> · PdfCraft</p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/video.png" alt="Un projet vidéo dans FilmCraft, avec des images et un son du Drive"><p align="center"><b>Montage vidéo</b> · FilmCraft, avec les médias du Drive</p></td>
+    <td><img src="docs/images/design.png" alt="Une maquette d'interface ouverte dans FigCraft, dans CryptPad"><p align="center"><b>Design d'interface</b> · FigCraft</p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/cad.png" alt="Un plan d'appartement ouvert dans CADCraft, dans CryptPad"><p align="center"><b>Dessin technique</b> · CADCraft</p></td>
+    <td><img src="docs/images/open-in.png" alt="Clic droit sur un PDF du Drive : Ouvrir dans PDF"><p align="center"><b>Ouvrir dans …</b> depuis le Drive</p></td>
+  </tr>
+</table>
+
+<sub>Captures prises avec l'interface en anglais.</sub>
 
 ## Fonctionnement
+
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Dans le navigateur, CryptPad héberge un cadre isolé où l'intégration dialogue avec une app Craft par son pont hôte ; les fichiers enregistrés sont chiffrés dans le navigateur et stockés chiffrés sur le serveur" width="100%">
+</p>
+
+<sub>Schéma en anglais : le navigateur chiffre et déchiffre, le serveur ne voit que du chiffré.</sub>
 
 - **Stockage chiffré de bout en bout.** Un pad ne contient qu'un petit JSON. Chaque
   enregistrement est un fichier bureautique complet, chiffré dans le navigateur et
@@ -152,7 +191,7 @@ navigateurs avec WebGL2 ou WebGPU.
    releases GitHub et vérifie leur SHA-256) :
 
    ```sh
-   git clone https://github.com/<vous>/cryptpad-craft
+   git clone https://github.com/gbuyssens/cryptpad-craft
    cd cryptpad-craft
    docker build --build-arg CRYPTPAD_VERSION=2026.10.0 -t cryptpad-craft:2026.10.0 .
    ```
@@ -195,14 +234,27 @@ recompresser les réponses déjà encodées. Le `.wasm` de WordCraft pèse envir
 ## Tests
 
 `tests/e2e/lancer.sh <image>` démarre un CryptPad jetable sans accès réseau, inscrit
-un compte de test et vérifie, pour chacune des trois apps, dans Chromium headless :
-création de la version 1, saisie et enregistrement, rechargement (le fichier
-rechargé contient le texte), second onglet qui suit une nouvelle version, bandeau de
-conflit, lien en lecture seule et export du Drive. Captures et rapport JSON dans
-`tests/e2e/sortie/`.
+un compte de test et vérifie dans Chromium headless :
 
-`tests/sonde/` est une page hôte minimale pour observer le pont hôte des apps Craft
-hors de CryptPad.
+- Document, Tableur et Présentation : création de la version 1, saisie et
+  enregistrement, rechargement (le fichier rechargé contient le texte), second onglet
+  qui suit une nouvelle version, bandeau de conflit, lien en lecture seule et export
+  du Drive ;
+- PDF : nouveau document depuis un fichier du Drive, et ancien PDF du Drive ouvert
+  dans PdfCraft ;
+- « Ouvrir dans … » depuis le Drive ;
+- Montage vidéo : médias ajoutés depuis le Drive, réouverture sans doublon ni média
+  manquant, export déposé dans le Drive ;
+- Design d'interface et DAO : première version, enregistrement, rechargement.
+
+Captures et rapport JSON dans `tests/e2e/sortie/`.
+
+`SCRIPT=captures.py tests/e2e/lancer.sh <image>` régénère les captures de ce README
+(interface en anglais, contenu de démonstration) dans la même instance jetable.
+
+`tests/sonde/` contient une page hôte minimale et les scripts de sonde qui ont servi à
+observer le pont hôte de chaque app Craft hors de CryptPad : c'est le point de départ
+pour ajouter une app.
 
 ## Limites
 
@@ -220,11 +272,27 @@ hors de CryptPad.
 
 ## Licence et remerciements
 
-- Ce projet : **AGPL-3.0-or-later**, comme CryptPad.
+- Ce projet : **AGPL-3.0-or-later**, comme CryptPad. Copyright © 2026 Guyliano Buyssens.
 - [CryptPad](https://github.com/cryptpad/cryptpad), XWiki SAS et contributeurs, AGPL-3.0.
 - [WordCraft](https://github.com/storytold/wordcraft),
   [GridCraft](https://github.com/storytold/gridcraft),
-  [DeckCraft](https://github.com/storytold/deckcraft) : l'équipe ArtCraft, MIT ou
+  [DeckCraft](https://github.com/storytold/deckcraft),
+  [PdfCraft](https://github.com/storytold/pdfcraft),
+  [FilmCraft](https://github.com/storytold/filmcraft),
+  [FigCraft](https://github.com/storytold/figcraft),
+  [CADCraft](https://github.com/storytold/cadcraft) : l'équipe ArtCraft, MIT ou
   Apache-2.0. Ils sont téléchargés à la construction depuis leurs releases
   officielles, pas redistribués ici ; leurs licences et notices restent à côté de
   chaque app.
+- `tests/fixtures/` : fichiers d'exemple de FigCraft et CADCraft (voir `SOURCES.md`).
+
+## Auteur
+
+<p>
+  <b>Guyliano Buyssens</b> · <a href="https://gbuyssens.pro">gbuyssens.pro</a> ·
+  <a href="mailto:contact@gbuyssens.pro">contact@gbuyssens.pro</a>
+</p>
+
+Questions, bogues et idées sont les bienvenus dans les
+[issues](https://github.com/gbuyssens/cryptpad-craft/issues). Un problème dans un éditeur
+lui-même relève du dépôt de l'app Craft concernée.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2 — 2026-12-14
+
+First public release.
+
+- README (English and French): banner, screenshots of the seven apps taken in CryptPad,
+  architecture diagram, badges, author section.
+- `tests/e2e/captures.py` regenerates the screenshots in the throw-away test instance
+  (`SCRIPT=captures.py tests/e2e/lancer.sh <image>`).
+- `tests/sonde/`: exploratory duplicates removed, one probe kept per app family.
+- Every source file carries its SPDX licence and copyright header.
+- No change to the integration code.
+
 ## 0.4.1 — 2026-12-02
 
 - File viewer: a file of a `viewer` format (PDF) opens directly in its Craft app; saving creates

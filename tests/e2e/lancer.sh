@@ -1,10 +1,11 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 cryptpad-craft contributors
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Lance le test de bout en bout contre une instance CryptPad jetable.
 #
 #   tests/e2e/lancer.sh <image cryptpad-craft> [types]
+#   SCRIPT=captures.py tests/e2e/lancer.sh <image>   (captures du README)
 #
 # - l'instance tourne sans réseau sortant, sur localhost:3000/3001 de son
 #   propre espace réseau, avec la configuration de tests/e2e/config ;
@@ -46,5 +47,5 @@ docker exec "$NAME" sh -c 'curl -fsS http://127.0.0.1:3000/api/config' | grep -o
 
 docker run --rm --network "container:$NAME" --ipc=host \
     -v "$DIR:/e2e:ro" -v "$DIR/../fixtures:/fixtures:ro" -v "$OUT:/sortie" \
-    "$PW_IMAGE" python3 /e2e/e2e.py http://localhost:3000 /sortie "$TYPES" "${DELAI:-240}"
+    "$PW_IMAGE" python3 "/e2e/${SCRIPT:-e2e.py}" http://localhost:3000 /sortie "$TYPES" "${DELAI:-240}"
 docker logs "$NAME" > "$OUT/cryptpad.log" 2>&1 || true

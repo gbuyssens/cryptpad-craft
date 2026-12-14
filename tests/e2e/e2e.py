@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Test de bout en bout de l'intégration Craft dans une instance CryptPad jetable.
 
 Pour chaque type (doc, sheet, presentation) :

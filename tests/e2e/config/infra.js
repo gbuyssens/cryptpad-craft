@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Instance de test jetable : deux origines sur localhost (contexte sécurisé
 // sans HTTPS), le navigateur de test partage l'espace réseau du conteneur.
 module.exports = {

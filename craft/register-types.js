@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-FileCopyrightText: 2026 cryptpad-craft contributors
+// SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Déclare dans CryptPad les apps Craft de craft/types.json.

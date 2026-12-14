@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# SPDX-FileCopyrightText: 2026 cryptpad-craft contributors
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # CryptPad avec les apps Craft (WordCraft, GridCraft, DeckCraft) à la place

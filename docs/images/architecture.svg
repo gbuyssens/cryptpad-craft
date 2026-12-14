@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">How cryptpad-craft works</title>
+  <desc id="d">In the browser, CryptPad hosts a sandboxed frame where the cryptpad-craft integration talks to a Craft app compiled to WebAssembly through its host bridge. Each saved file is encrypted in the browser and stored on the CryptPad server as an encrypted blob linked to the pad; the server only sees ciphertext.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c1230"/>
+      <stop offset="1" stop-color="#181a46"/>
+    </linearGradient>
+    <linearGradient id="app" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3730a3"/>
+      <stop offset="1" stop-color="#6b21a8"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#a5b4fc"/>
+    </marker>
+    <g id="lock">
+      <path d="M3 8V5a5 5 0 0 1 10 0v3" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round"/>
+      <rect x="0.5" y="8" width="15" height="11" rx="2.5" fill="#a5b4fc"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="640" rx="24" fill="url(#bg)"/>
+
+  <g font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+    <text x="40" y="56" font-size="26" font-weight="700" fill="#ffffff">How it works</text>
+    <text x="40" y="84" font-size="16" fill="#94a3b8">Files are encrypted and decrypted in the browser. The server only ever stores ciphertext.</text>
+
+    <!-- Navigateur -->
+    <rect x="40" y="108" width="720" height="500" rx="18" fill="#ffffff" fill-opacity="0.035" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="64" y="140" font-size="13" font-weight="700" fill="#a5b4fc" letter-spacing="2">YOUR BROWSER</text>
+
+    <rect x="64" y="156" width="672" height="92" rx="14" fill="#1e293b" stroke="#334155"/>
+    <text x="88" y="192" font-size="18" font-weight="700" fill="#ffffff">CryptPad</text>
+    <text x="88" y="220" font-size="14" fill="#94a3b8">Drive · sharing · access rights · passwords · history · templates</text>
+    <rect x="618" y="176" width="98" height="26" rx="13" fill="#334155"/>
+    <text x="667" y="194" font-size="12" fill="#cbd5e1" text-anchor="middle">main origin</text>
+
+    <rect x="64" y="266" width="672" height="322" rx="14" fill="none" stroke="#475569" stroke-dasharray="6 6"/>
+    <text x="84" y="292" font-size="13" fill="#94a3b8">Sandboxed frame (separate origin, office CSP)</text>
+
+    <!-- Intégration -->
+    <rect x="88" y="308" width="280" height="256" rx="12" fill="#1e293b" stroke="#3b5bdb" stroke-width="1.5"/>
+    <text x="108" y="340" font-size="16" font-weight="700" fill="#ffffff">cryptpad-craft</text>
+    <g font-size="14" fill="#cbd5e1">
+      <text x="108" y="374">• one version per save (last 10)</text>
+      <text x="108" y="400">• autosave, conflict banner</text>
+      <text x="108" y="426">• media from the Drive</text>
+      <text x="108" y="452">• Drive import, export, “Open in …”</text>
+      <text x="108" y="478">• read-only links</text>
+    </g>
+    <use href="#lock" x="108" y="510"/>
+    <text x="132" y="526" font-size="14" font-weight="600" fill="#a5b4fc">encrypt / decrypt</text>
+    <text x="108" y="548" font-size="12" fill="#94a3b8">keys never leave the browser</text>
+
+    <!-- App Craft -->
+    <rect x="432" y="308" width="280" height="256" rx="12" fill="url(#app)" stroke="#818cf8" stroke-width="1.5"/>
+    <text x="452" y="340" font-size="16" font-weight="700" fill="#ffffff">Craft app</text>
+    <text x="452" y="364" font-size="14" fill="#c7d2fe">Rust compiled to WebAssembly</text>
+    <g>
+      <rect x="452" y="384" width="26" height="26" rx="7" fill="#3b82f6"/>
+      <rect x="486" y="384" width="26" height="26" rx="7" fill="#22c55e"/>
+      <rect x="520" y="384" width="26" height="26" rx="7" fill="#f97316"/>
+      <rect x="554" y="384" width="26" height="26" rx="7" fill="#ef4444"/>
+      <rect x="588" y="384" width="26" height="26" rx="7" fill="#a855f7"/>
+      <rect x="622" y="384" width="26" height="26" rx="7" fill="#14b8a6"/>
+      <rect x="656" y="384" width="26" height="26" rx="7" fill="#eab308"/>
+    </g>
+    <g font-size="13" fill="#e0e7ff">
+      <text x="452" y="438">WordCraft · GridCraft · DeckCraft</text>
+      <text x="452" y="458">PdfCraft · FilmCraft · FigCraft · CADCraft</text>
+    </g>
+    <g font-size="13" fill="#c7d2fe">
+      <text x="452" y="500">Native .docx .xlsx .pptx .pdf</text>
+      <text x="452" y="520">.fcproj .figcraft .dxf</text>
+      <text x="452" y="548" font-size="12" fill="#a5b4fc">no network access of its own</text>
+    </g>
+
+    <!-- Pont hôte -->
+    <g stroke="#a5b4fc" stroke-width="2" fill="none">
+      <path d="M372 396H426" marker-end="url(#arrow)"/>
+      <path d="M426 456H372" marker-end="url(#arrow)"/>
+    </g>
+    <g font-size="12" fill="#cbd5e1" text-anchor="middle">
+      <text x="400" y="386">open</text>
+      <text x="400" y="476">saved</text>
+      <text x="400" y="430" fill="#94a3b8">bridge</text>
+    </g>
+
+    <!-- Serveur -->
+    <rect x="840" y="108" width="320" height="500" rx="18" fill="#ffffff" fill-opacity="0.035" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="864" y="140" font-size="13" font-weight="700" fill="#a5b4fc" letter-spacing="2">CRYPTPAD SERVER</text>
+
+    <rect x="864" y="160" width="272" height="132" rx="12" fill="#1e293b" stroke="#334155"/>
+    <text x="884" y="192" font-size="16" font-weight="700" fill="#ffffff">Pad</text>
+    <g font-size="14" fill="#94a3b8">
+      <text x="884" y="220">encrypted realtime channel</text>
+      <text x="884" y="244">small JSON: versions, app,</text>
+      <text x="884" y="268">file name, media references</text>
+    </g>
+
+    <rect x="864" y="312" width="272" height="228" rx="12" fill="#1e293b" stroke="#334155"/>
+    <text x="884" y="344" font-size="16" font-weight="700" fill="#ffffff">Encrypted blobs</text>
+    <g>
+      <rect x="884" y="364" width="64" height="80" rx="8" fill="#334155"/>
+      <rect x="958" y="364" width="64" height="80" rx="8" fill="#3f4c63"/>
+      <rect x="1032" y="364" width="64" height="80" rx="8" fill="#4b5a75"/>
+      <use href="#lock" x="908" y="392"/>
+      <use href="#lock" x="982" y="392"/>
+      <use href="#lock" x="1056" y="392"/>
+    </g>
+    <g font-size="12" fill="#cbd5e1" text-anchor="middle">
+      <text x="916" y="462">v8</text><text x="990" y="462">v9</text><text x="1064" y="462">v10</text>
+    </g>
+    <text x="884" y="496" font-size="14" fill="#94a3b8">one complete file per save,</text>
+    <text x="884" y="520" font-size="14" fill="#94a3b8">linked to the pad</text>
+
+    <use href="#lock" x="864" y="560"/>
+    <text x="888" y="575" font-size="14" font-weight="600" fill="#a5b4fc">sees only ciphertext</text>
+
+    <!-- Échanges navigateur ↔ serveur -->
+    <g stroke="#a5b4fc" stroke-width="2" fill="none">
+      <path d="M764 380H836" marker-end="url(#arrow)"/>
+      <path d="M836 430H764" marker-end="url(#arrow)"/>
+    </g>
+    <g font-size="12" fill="#cbd5e1" text-anchor="middle">
+      <text x="800" y="370">upload</text>
+      <text x="800" y="450">download</text>
+    </g>
+  </g>
+</svg>

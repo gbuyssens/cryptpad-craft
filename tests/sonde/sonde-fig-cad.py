@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Sonde FigCraft (enregistrements confirmés) et CADCraft (commandes de type AutoCAD).
 
     python3 sonde-fig-cad.py http://127.0.0.1:8770 /sortie /fixtures

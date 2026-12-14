@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 cryptpad-craft contributors
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Télécharge les builds web des apps Craft listés dans versions.txt, vérifie

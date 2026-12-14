@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Sonde générique : pour chaque app Craft, le pont hôte répond-il, et que rend
 un premier enregistrement (nom, format, saveAs) ?
 

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Guyliano Buyssens <contact@gbuyssens.pro>
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Sonde du pont hôte des apps Craft (WordCraft, GridCraft, DeckCraft).
 
 Lance chaque app dans une iframe ?host=parent, la rend « modifiée », demande

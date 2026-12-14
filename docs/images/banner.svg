@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="t d">
+  <title id="t">cryptpad-craft</title>
+  <desc id="d">CryptPad's office suite powered by ArtCraft's Craft apps: Document, Spreadsheet, Presentation, PDF, Video editing, Interface design and CAD, end-to-end encrypted.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c1230"/>
+      <stop offset="1" stop-color="#1c1d4e"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7c3aed" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2563eb" stop-opacity="0.40"/>
+      <stop offset="1" stop-color="#2563eb" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a5b4fc"/>
+      <stop offset="1" stop-color="#f0abfc"/>
+    </linearGradient>
+    <linearGradient id="t-doc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+    <linearGradient id="t-sheet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ade80"/><stop offset="1" stop-color="#16a34a"/></linearGradient>
+    <linearGradient id="t-pres" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#ea580c"/></linearGradient>
+    <linearGradient id="t-pdf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset="1" stop-color="#dc2626"/></linearGradient>
+    <linearGradient id="t-film" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#9333ea"/></linearGradient>
+    <linearGradient id="t-fig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0d9488"/></linearGradient>
+    <linearGradient id="t-cad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#facc15"/><stop offset="1" stop-color="#ca8a04"/></linearGradient>
+    <clipPath id="card"><rect width="1280" height="420" rx="28"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="1280" height="420" fill="url(#bg)"/>
+    <circle cx="1060" cy="90" r="320" fill="url(#glow1)"/>
+    <circle cx="160" cy="420" r="300" fill="url(#glow2)"/>
+    <g stroke="#ffffff" stroke-opacity="0.04">
+      <path d="M0 105H1280M0 210H1280M0 315H1280"/>
+      <path d="M160 0V420M320 0V420M480 0V420M640 0V420M800 0V420M960 0V420M1120 0V420"/>
+    </g>
+  </g>
+
+  <!-- Texte -->
+  <g font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+    <rect x="72" y="66" width="236" height="36" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.18"/>
+    <g transform="translate(90 74)" fill="none" stroke="#c7d2fe" stroke-width="2" stroke-linecap="round">
+      <path d="M3 8V5a5 5 0 0 1 10 0v3"/>
+      <rect x="0.5" y="8" width="15" height="11" rx="2.5" fill="#c7d2fe" fill-opacity="0.15"/>
+    </g>
+    <text x="116" y="90" font-size="16" fill="#c7d2fe" font-weight="600">End-to-end encrypted</text>
+
+    <text x="70" y="178" font-size="68" font-weight="800" fill="#ffffff" letter-spacing="-1">cryptpad-<tspan fill="url(#word)">craft</tspan></text>
+    <text x="72" y="228" font-size="24" fill="#cbd5e1">CryptPad's office suite, powered by</text>
+    <text x="72" y="262" font-size="24" fill="#cbd5e1">ArtCraft's Craft apps instead of OnlyOffice.</text>
+
+    <g font-size="15" font-weight="600" fill="#e0e7ff">
+      <rect x="72" y="306" width="186" height="34" rx="17" fill="#6366f1" fill-opacity="0.22" stroke="#818cf8" stroke-opacity="0.5"/>
+      <text x="165" y="328" text-anchor="middle">Rust + WebAssembly</text>
+      <rect x="270" y="306" width="140" height="34" rx="17" fill="#6366f1" fill-opacity="0.22" stroke="#818cf8" stroke-opacity="0.5"/>
+      <text x="340" y="328" text-anchor="middle">No telemetry</text>
+      <rect x="422" y="306" width="170" height="34" rx="17" fill="#6366f1" fill-opacity="0.22" stroke="#818cf8" stroke-opacity="0.5"/>
+      <text x="507" y="328" text-anchor="middle">Docker · AGPL-3.0</text>
+    </g>
+  </g>
+
+  <!-- Apps -->
+  <g font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#cbd5e1" text-anchor="middle">
+    <!-- Rangée 1 -->
+    <g transform="translate(712 76)">
+      <rect width="92" height="92" rx="22" fill="url(#t-doc)"/>
+      <g transform="translate(24 24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 4H28L36 12V40H10Z"/><path d="M28 4V12H36"/><path d="M16 20H30M16 27H30M16 34H25"/>
+      </g>
+      <text x="46" y="116">Document</text>
+    </g>
+    <g transform="translate(826 76)">
+      <rect width="92" height="92" rx="22" fill="url(#t-sheet)"/>
+      <g transform="translate(24 24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="7" width="34" height="30" rx="3"/><path d="M5 17H39M5 27H39M16 7V37M27 7V37"/>
+      </g>
+      <text x="46" y="116">Spreadsheet</text>
+    </g>
+    <g transform="translate(940 76)">
+      <rect width="92" height="92" rx="22" fill="url(#t-pres)"/>
+      <g transform="translate(24 24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="6" width="36" height="25" rx="2.5"/><path d="M22 31V39M15 39H29"/><path d="M14 25V20M21 25V14M28 25V18"/>
+      </g>
+      <text x="46" y="116">Presentation</text>
+    </g>
+    <g transform="translate(1054 76)">
+      <rect width="92" height="92" rx="22" fill="url(#t-pdf)"/>
+      <g transform="translate(24 24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 4H28L36 12V40H10Z"/><path d="M28 4V12H36"/>
+      </g>
+      <text x="47" y="57" font-size="12" font-weight="800" fill="#fff">PDF</text>
+      <text x="46" y="116">PDF</text>
+    </g>
+    <!-- Rangée 2 -->
+    <g transform="translate(769 222)">
+      <rect width="92" height="92" rx="22" fill="url(#t-film)"/>
+      <g transform="translate(24 24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="17" width="34" height="21" rx="2.5"/><path d="M5 17L7 9L38 5L39 13"/><path d="M14 8L16 16M23 7L25 15M32 6L34 14"/>
+        <path d="M19 22L27 27.5L19 33Z" fill="#fff"/>
+      </g>
+      <text x="46" y="116">Video editing</text>
+    </g>
+    <g transform="translate(883 222)">
+      <rect width="92" height="92" rx="22" fill="url(#t-fig)"/>
+      <g transform="translate(24 24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="5" width="34" height="12" rx="2.5"/><rect x="5" y="22" width="14" height="17" rx="2.5"/><rect x="24" y="22" width="15" height="17" rx="2.5"/>
+      </g>
+      <text x="46" y="116">Interface design</text>
+    </g>
+    <g transform="translate(997 222)">
+      <rect width="92" height="92" rx="22" fill="url(#t-cad)"/>
+      <g transform="translate(24 24)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 39V6L39 39Z"/><path d="M13 32V22L23 32Z"/><path d="M6 14H10M6 22H9M6 30H10"/>
+      </g>
+      <text x="46" y="116">CAD drawing</text>
+    </g>
+  </g>
+</svg>
