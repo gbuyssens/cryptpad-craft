@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — unreleased (branch `dev`)
+
+- CryptPad **2026.10.2** (security fixes of 2026.10.1 and 2026.10.2; was 2026.10.0).
+- WordCraft **0.21.0** (was 0.19.1): bundled Inter as default font, so new documents no longer
+  ask for the missing Aptos font; automation commands refuse unknown parameters.
+- FigCraft **0.20.0** (was 0.19.0), FilmCraft **0.21.1** (was 0.21.0).
+
 ## 0.4.2 — 2026-12-14
 
 First public release.

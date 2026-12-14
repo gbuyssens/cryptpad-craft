@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licence : AGPL-3.0-or-later" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-6366f1"></a>
-  <a href="https://github.com/cryptpad/cryptpad"><img alt="CryptPad 2026.10.0" src="https://img.shields.io/badge/CryptPad-2026.10.0-0d9488"></a>
+  <a href="https://github.com/cryptpad/cryptpad"><img alt="CryptPad 2026.10.2" src="https://img.shields.io/badge/CryptPad-2026.10.2-0d9488"></a>
   <a href="#les-apps"><img alt="7 apps Craft" src="https://img.shields.io/badge/apps%20Craft-7-a855f7"></a>
   <a href="#tests"><img alt="Tests e2e : 49 sur 49" src="https://img.shields.io/badge/tests%20e2e-49%2F49-16a34a"></a>
   <a href="#confidentialité"><img alt="Aucune télémétrie" src="https://img.shields.io/badge/t%C3%A9l%C3%A9m%C3%A9trie-aucune-334155"></a>
@@ -196,7 +196,7 @@ navigateurs compatibles WebGL2 ou WebGPU.
    ```sh
    git clone https://github.com/gbuyssens/cryptpad-craft
    cd cryptpad-craft
-   docker build --build-arg CRYPTPAD_VERSION=2026.10.0 -t cryptpad-craft:2026.10.0 .
+   docker build --build-arg CRYPTPAD_VERSION=2026.10.2 -t cryptpad-craft:2026.10.2 .
    ```
 
    Le build affiche la version d'OnlyOffice attendue par CryptPad, par exemple
@@ -211,7 +211,7 @@ navigateurs compatibles WebGL2 ou WebGPU.
    CryptPad n'affiche Document, Tableur et Présentation que si le serveur annonce
    cette version. Rien d'OnlyOffice n'est installé ni chargé.
 
-3. Remplacer `cryptpad/cryptpad:version-2026.10.0` par `cryptpad-craft:2026.10.0`
+3. Remplacer `cryptpad/cryptpad:version-2026.10.2` par `cryptpad-craft:2026.10.2`
    dans le `docker-compose.yml`, puis redémarrer.
 
 Si vous construisez votre propre image par-dessus (avec un plugin SSO, par exemple),

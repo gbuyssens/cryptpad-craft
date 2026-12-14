@@ -5,13 +5,13 @@
 # CryptPad avec les apps Craft (WordCraft, GridCraft, DeckCraft) à la place
 # d'OnlyOffice pour Document, Tableur et Présentation.
 #
-#   docker build -t cryptpad-craft:2026.10.0 .
+#   docker build -t cryptpad-craft:2026.10.2 .
 #
 # Puis, dans config/config.js de l'instance :
 #   onlyOffice: { availableVersions: ['v9'] },
 # (la valeur exacte est affichée pendant le build, voir README).
 
-ARG CRYPTPAD_VERSION=2026.10.0
+ARG CRYPTPAD_VERSION=2026.10.2
 
 FROM debian:trixie-slim AS craft
 RUN apt-get update \
