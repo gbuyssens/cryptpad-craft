@@ -29,8 +29,8 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1].rstrip("/")
 OUT = sys.argv[2]
-TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "autosave", "pdfcraft", "ouvrir",
-                                                       "filmcraft", "figcraft", "cadcraft"]
+TYPES = sys.argv[3].split(",") if len(sys.argv) > 3 else ["doc", "sheet", "presentation", "autosave", "collab", "pdfcraft",
+                                                       "ouvrir", "filmcraft", "figcraft", "cadcraft"]
 SANDBOX = BASE.replace(":3000", ":3001")
 CRAFT = {"doc": "wordcraft", "sheet": "gridcraft", "presentation": "deckcraft", "pdfcraft": "pdfcraft",
          "filmcraft": "filmcraft", "figcraft": "figcraft", "cadcraft": "cadcraft"}
@@ -321,6 +321,124 @@ async def run_autosave(ctx, page):
     note("autosave : départ sans confirmation une fois enregistré, texte retrouvé au retour",
          ferme and not dialogs and bool(found) and not str(found).startswith("ERR"), dans=found, dialogues=dialogs)
     await page.close()
+
+
+async def pen_state(fr):
+    return await fr.evaluate("""() => { const s = APP.penState || {}; const f = document.getElementById('cp-app-craft-frame');
+        const bar = document.getElementById('cp-app-craft-pen');
+        const pres = document.querySelector('.cp-toolbar-title .cp-app-craft-presence');
+        return { mine: !!s.mine, locked: !!s.locked, holder: s.holder ? s.holder.name : null,
+                 inert: !!(document.getElementById('cp-app-craft-lock') && document.getElementById('cp-app-craft-lock').offsetParent), bar: bar && bar.offsetParent ? bar.textContent : '',
+                 presence: pres && pres.offsetParent ? pres.textContent : '', key: APP.loadedKey }; }""")
+
+
+async def wait_pen(fr, predicate, timeout=40):
+    t0 = time.time()
+    st = None
+    while time.time() - t0 < timeout:
+        st = await pen_state(fr)
+        if predicate(st):
+            return st, True
+        await asyncio.sleep(0.5)
+    return st, False
+
+
+async def type_in_app(page, fr, text):
+    box = await fr.locator("#cp-app-craft-frame").bounding_box()
+    await page.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.55)
+    await page.keyboard.type(text)
+
+
+async def run_collab(browser, page):
+    """Deux personnes sur le même document (#2, #3) : la première qui modifie a la main,
+    l'autre suit en direct sans pouvoir modifier, demande la main, l'obtient ; la main se
+    libère après inactivité."""
+    typ = "doc"
+    await page.goto(f"{BASE}/{typ}/")
+    fa = await inner(page, typ)
+    create = fa.locator(".cp-creation-create button").first
+    try:
+        await create.wait_for(state="visible", timeout=30000)
+        await create.click()
+    except Exception:  # noqa: BLE001
+        pass
+    fa = await inner(page, typ)
+    await wait_rev(fa, 1)
+    await wait_app(fa)
+    # Lien de partage en modification (la barre d'adresse montre un lien protégé,
+    # que seul le Drive de son propriétaire sait ouvrir)
+    edit_href = await fa.evaluate("""() => new Promise((res) => APP.framework._.sfCommon.getPadAttribute('href',
+        (err, val) => res(err ? null : val)))""")
+
+    ctx_b = await browser.new_context(viewport={"width": 1400, "height": 900}, locale="fr-FR")
+    pb = await ctx_b.new_page()
+    await register(pb)
+    await pb.goto(f"{BASE}{edit_href}")
+    fb = await inner(pb, typ)
+    await wait_app(fb)
+    await asyncio.sleep(3)
+
+    # A modifie : A a la main, B est verrouillé et voit qui modifie
+    await type_in_app(page, fa, "Alice tape")
+    sa, ok_a = await wait_pen(fa, lambda s: s["mine"])
+    sb, ok_b = await wait_pen(fb, lambda s: s["locked"] and s["inert"] and s["holder"])
+    note("collaboration : la première qui modifie a la main, l'autre est verrouillé et voit qui modifie",
+         ok_a and ok_b and bool(sb["presence"]), a=sa, b=sb)
+    await pb.screenshot(path=f"{OUT}/collab-1-suivi.png")
+
+    # L'enregistrement automatique de A arrive chez B, en direct
+    await wait_rev(fa, 2, timeout=60)
+    key_a = await fa.evaluate("() => APP.loadedKey")
+    sb, ok = await wait_pen(fb, lambda s: s["key"] == key_a, timeout=40)
+    found = await file_contains(fb, "Alice tape") if ok else False
+    note("collaboration : B suit en direct la version enregistrée par A", ok and bool(found), b_charge=ok, dans=found)
+
+    # A continue d'écrire ; B demande la main : A enregistre puis la lui passe
+    await type_in_app(page, fa, " encore")
+    try:
+        await fa.wait_for_function("() => APP.dirty", timeout=20000)
+    except Exception:  # noqa: BLE001
+        pass
+    da = await fa.evaluate("""() => ({ dirty: APP.dirty, rev: APP.content.craft.rev, pen: APP.penState && APP.penState.mine,
+        lock: !!document.getElementById('cp-app-craft-lock').offsetParent,
+        actif: document.activeElement && (document.activeElement.id || document.activeElement.tagName) })""")
+    sb, okb = await wait_pen(fb, lambda s: s["locked"], timeout=20)
+    note("collaboration : A reprend la main en écrivant de nouveau, B repasse en suivi", da.get("dirty") is True and okb, a=da, b=sb)
+    await wait_app(fb)
+    sb, okb = await wait_pen(fb, lambda s: s["locked"] and "Demander" in s["bar"], timeout=20)
+    if not okb:
+        for nom, f in (("A", fa), ("B", fb)):
+            d = await f.evaluate("""() => ({ dirty: APP.dirty, open: APP.docOpen, key: (APP.loadedKey || '').slice(-6),
+                last: (APP.content.hashes[Math.max(...Object.keys(APP.content.hashes).map(Number))] || {}).file.slice(-6),
+                sig: APP.penSig, pen: APP.pen.debug() })""")
+            rapport["console"].append(f"[diag avant demande {nom}] " + json.dumps(d))
+    await fb.locator("#cp-app-craft-pen button").first.click()
+    sb, ok_b = await wait_pen(fb, lambda s: s["mine"] and not s["inert"], timeout=40)
+    sa, ok_a = await wait_pen(fa, lambda s: s["locked"] and s["inert"], timeout=20)
+    note("collaboration : B demande la main et l'obtient, A passe en suivi", ok_a and ok_b, a=sa, b=sb)
+
+    # B modifie, A reçoit
+    await wait_app(fb)
+    await type_in_app(pb, fb, " Bob ajoute")
+    try:
+        await fb.wait_for_function("() => APP.dirty", timeout=20000)
+    except Exception:  # noqa: BLE001
+        pass
+    diag = await fb.evaluate("""() => ({ dirty: APP.dirty, inert: !!document.getElementById('cp-app-craft-lock').offsetParent,
+        actif: document.activeElement && (document.activeElement.id || document.activeElement.tagName),
+        rev: APP.content.craft.rev, pen: APP.penState && APP.penState.mine })""")
+    note("collaboration : la frappe de B atteint l'éditeur une fois la main reçue", diag.get("dirty") is True, **diag)
+    await wait_rev(fb, 3, timeout=60)
+    key_b = await fb.evaluate("() => APP.loadedKey")
+    sa, ok = await wait_pen(fa, lambda s: s["key"] == key_b, timeout=40)
+    found = await file_contains(fa, "Bob ajoute") if ok else False
+    note("collaboration : A suit en direct la version enregistrée par B", ok and bool(found), dans=found)
+
+    # Inactivité : la main se libère, plus personne n'est verrouillé
+    sa, ok_a = await wait_pen(fa, lambda s: not s["locked"] and not s["inert"], timeout=120)
+    sb, ok_b = await wait_pen(fb, lambda s: not s["mine"], timeout=10)
+    note("collaboration : la main se libère après 60 s sans modification", ok_a and ok_b, a=sa, b=sb)
+    await ctx_b.close()
 
 
 def mini_pdf(text):
@@ -888,6 +1006,8 @@ async def main():
                         await run_cad(ctx, page)
                     elif typ == "autosave":
                         await run_autosave(ctx, page)
+                    elif typ == "collab":
+                        await run_collab(browser, page)
                     else:
                         await run_type(ctx, page, typ)
                 except Exception as exc:  # noqa: BLE001

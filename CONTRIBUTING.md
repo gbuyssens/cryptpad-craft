@@ -12,7 +12,8 @@ an issue, check where the problem belongs:
 
 | The problem is… | Report it to |
 |---|---|
-| in the way a Craft app is plugged into CryptPad: saving, versions, history, status, sharing, the Drive, the build or the install | **this repository** |
+| in the way a Craft app is plugged into CryptPad: saving, versions, history, status, sharing, the Drive, presence and turn-taking, the build or
+the install | **this repository** |
 | inside an editor itself: a formatting bug in WordCraft, a missing feature in GridCraft, a crash of CADCraft… | the app's own repository under [storytold](https://github.com/storytold) |
 | in CryptPad, and it also happens without this integration | [cryptpad/cryptpad](https://github.com/cryptpad/cryptpad/issues) |
 | a security vulnerability | privately, see the [security policy](SECURITY.md), **never in a public issue** |
@@ -46,8 +47,8 @@ builds reuse the cache.
 ### Tests
 
 `tests/e2e/lancer.sh <image>` starts a throw-away CryptPad without network access and drives
-it with headless Chromium: every document type, autosave, the leave confirmation, the
-Drive. Run the whole suite before opening
+it with headless Chromium: every document type, autosave, the leave confirmation,
+turn-taking between two accounts, the Drive. Run the whole suite before opening
 a pull request, and give its result (`N/N étapes réussies`) in the description.
 
 ```sh

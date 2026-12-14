@@ -84,11 +84,19 @@ l'historique, les modèles et le chiffrement de bout en bout.
   *Enregistré à …*), pas seulement celui du pad, et quitter la page avec des
   modifications non enregistrées demande confirmation et lance l'enregistrement. Les
   exports (PDF, PNG, CSV…) sont téléchargés, jamais enregistrés comme versions.
-- **Travail à plusieurs.** CryptPad affiche qui est dans le document. Quand quelqu'un
-  enregistre, les autres reçoivent aussitôt la nouvelle version ou, s'ils ont des
-  modifications non enregistrées, un bandeau qui leur évite de perdre leur travail.
-  **Il n'y a pas de co-édition en temps réel** : les apps Craft ne la gèrent pas. Le
-  dernier enregistrement l'emporte ; la version précédente reste dans l'historique.
+- **Travail à plusieurs : une personne modifie à la fois.** Les apps Craft n'ont pas de
+  co-édition en temps réel : l'intégration laisse donc une personne modifier à la fois,
+  et les autres suivent. La première personne qui modifie le document a la main, et
+  chacun voit sous le titre qui modifie. Les autres suivent en direct (chaque
+  enregistrement automatique leur arrive en quelques secondes) et leur éditeur est
+  verrouillé pendant ce temps ; *Demander la main* fait enregistrer les modifications en
+  cours, puis la main passe. Elle se libère après une minute sans modification, ou quand
+  la personne quitte le document. Ces informations passent par le canal chiffré des
+  curseurs de CryptPad et n'entrent jamais dans le document. Si deux personnes modifient
+  malgré tout au même instant, la première garde la main et l'autre est prévenue que ses
+  modifications attendent son tour. La co-édition en temps réel reste l'objectif
+  ([#6](https://github.com/gbuyssens/cryptpad-craft/issues/6)) : elle demande des sessions
+  partagées dans les apps Craft, proposées pour passer par les canaux chiffrés de CryptPad.
 - **Les liens en lecture seule** ouvrent le document sans possibilité d'enregistrer
   (WordCraft et DeckCraft démarrent en mode lecture).
 - **Fonctions du Drive** : *Importer* (`.docx`, `.doc`, `.odt`, `.xlsx`, `.ods`,

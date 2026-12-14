@@ -30,9 +30,10 @@ define([
     '/common/craft/apps.js',
     '/common/craft/files.js',
     '/common/craft/i18n.js',
+    '/common/craft/presence.js',
     '/components/file-saver/FileSaver.min.js',
     'less!/common/craft/app-craft.less',
-], function ($, Framework, Util, Hash, UI, h, UIElements, Messages, Apps, Files, I18n, FileSaver) {
+], function ($, Framework, Util, Hash, UI, h, UIElements, Messages, Apps, Files, I18n, Presence, FileSaver) {
     var TYPE = window.location.pathname.split('/')[1];
     var DEF = Apps[TYPE];
     if (!DEF) { throw new Error('CRAFT_UNKNOWN_TYPE ' + TYPE); }
@@ -43,6 +44,10 @@ define([
     // version automatique précédente au lieu d'en créer une : sans cela, à quelques
     // secondes d'intervalle, les 10 versions de l'historique ne couvriraient qu'une minute.
     var COALESCE_MS = 10 * 60 * 1000;
+    // Suivi en direct : au plus un rechargement de l'app toutes les FOLLOW_MIN_MS. Recharger
+    // une app Craft (WebAssembly) prend quelques secondes : à chaque enregistrement de qui
+    // a la main (toutes les 4 s en pleine frappe), elle ne finirait jamais de se charger.
+    var FOLLOW_MIN_MS = 8 * 1000;
     var t = I18n.make(Messages._languageUsed);
     var saveAs = (typeof(FileSaver) === 'function' && FileSaver) || window.saveAs;
 
@@ -64,8 +69,8 @@ define([
         mediaCache: {}          // médias déchiffrés, par nom stable
     };
 
-    var framework, common, metadataMgr, privateData, linkedModule;
-    var $frame, $loading, $banner, $status;
+    var framework, common, metadataMgr, privateData, linkedModule, Pen;
+    var $frame, $loading, $banner, $status, $pen, $presence;
 
     // ---------------------------------------------------------------- outils
 
@@ -129,6 +134,7 @@ define([
         if (state === APP.unsavedSent || !common) { return; }
         APP.unsavedSent = state;
         common.getSframeChannel().event('EV_CRAFT_UNSAVED', state);
+        if (Pen) { Pen.publish(); }
     };
     // Remplace l'indicateur de CryptPad sous le titre, qui ne dit que si le pad est
     // synchronisé : « Enregistré » ne doit s'afficher que si le fichier l'est.
@@ -162,6 +168,81 @@ define([
         });
         $banner.append($(h('button.cp-app-craft-banner-close', { title: t('close'), 'aria-label': t('close') }, '×')).click(hideBanner));
         $banner.css('display', 'flex');
+    };
+
+    // ------------------------------------------- présence et prise de main
+
+    // Une version plus récente que celle affichée attend d'être chargée (suivi en direct)
+    var isBehind = function () {
+        var last = APP.content && Files.lastCheckpoint(APP.content);
+        return Boolean(last && APP.loadedKey && APP.loadedKey !== 'blank' && last.cp.file !== APP.loadedKey);
+    };
+    var upToDate = function () {
+        return Boolean(APP.docOpen) && !isBehind();
+    };
+
+    var renderPen = function (st) {
+        if (!$frame) { return; }
+        APP.penState = st;
+        // Verrou : quelqu'un d'autre a la main, on suit sans pouvoir modifier. Un
+        // calque par-dessus l'éditeur plutôt que l'attribut inert : Chromium ne rend
+        // pas le clavier à l'app quand on retire inert d'une iframe.
+        // Verrouillé aussi tant qu'une version plus récente se charge : modifier
+        // l'ancienne mènerait droit au conflit.
+        var $lock = $('#cp-app-craft-lock');
+        if (st.locked || (isBehind() && !APP.dirty)) {
+            $lock.show();
+            if (document.activeElement === $frame[0]) { $frame[0].blur(); $lock[0].focus(); }
+        } else {
+            $lock.hide();
+        }
+        $('body').toggleClass('cp-app-craft-locked', st.locked);
+        // Sous le titre : qui modifie en ce moment
+        if ($presence) {
+            var names = st.editors.map(function (p) { return p.name; });
+            var ptext = names.length ? t('presenceEditing', [names.join(', ')]) : '';
+            if ($presence.text() !== ptext) { $presence.text(ptext).toggle(Boolean(ptext)); }
+        }
+        // Barre de la main (reconstruite seulement si elle change : ce rendu revient
+        // toutes les 2 s, et un bouton remplacé sous le pointeur ou une région
+        // aria-live réannoncée sans cesse gêneraient)
+        if (!$pen) { $pen = $('#cp-app-craft-pen'); }
+        var text = null, actions = [];
+        if (st.locked && APP.dirty) {
+            text = t('penConflict', [st.holder.name]);
+        } else if (st.locked) {
+            text = t('penHeldBy', [st.holder.name]);
+            actions.push(st.asked ? { label: t('penAsked'), disabled: true }
+                : { label: t('penAsk'), onClick: function () { Pen.ask(); } });
+        } else if (st.mine && st.requester) {
+            text = t('penRequested', [st.requester]);
+        }
+        var sig = JSON.stringify([text, actions.map(function (a) { return [a.label, Boolean(a.disabled)]; })]);
+        if (sig === APP.penSig) {
+            text = undefined; // inchangé
+        } else {
+            APP.penSig = sig;
+            $pen.empty();
+        }
+        if (text === undefined) {
+            // rien à redessiner
+        } else if (text) {
+            $pen.append(h('span.cp-app-craft-pen-text', text));
+            actions.forEach(function (a) {
+                var b = h('button.btn.btn-default', a.disabled ? { disabled: 'disabled' } : {}, a.label);
+                if (a.onClick) { $(b).click(a.onClick); }
+                $pen.append(b);
+            });
+            $pen.css('display', 'flex');
+        } else {
+            $pen.hide();
+        }
+        if (st.notice) { UI.log(t(st.notice.key, [st.notice.name])); }
+        // Main reçue avec des modifications en attente : l'autosave reprend. Seulement
+        // au moment où on la reçoit : ce rendu revient toutes les 2 s, et relancer
+        // le minuteur à chaque fois l'empêcherait de jamais se déclencher.
+        if (st.mine && !APP.penWasMine && APP.dirty) { scheduleAutosave(); }
+        APP.penWasMine = st.mine;
     };
 
     // --------------------------------------------------------- l'app Craft
@@ -208,6 +289,8 @@ define([
             // Laisse à l'app le temps d'ouvrir le fichier reçu
             (f ? waitDocOpen() : Promise.resolve()).then(function () { setTimeout(function () {
                 APP.docOpen = true;
+                // Une version arrivée pendant le chargement : on l'ouvre maintenant
+                if (APP.followPending) { APP.followPending = false; setTimeout(showCurrent); }
                 if (DEF.mediaImport && f && !mediaList().length && !APP.emptyShown && canSave()) {
                     // Projet vide : le navigateur de médias de FilmCraft ne voit pas le Drive
                     APP.emptyShown = true;
@@ -299,6 +382,10 @@ define([
     var requestSave = function () {
         clearTimeout(APP.autoTimer);
         if (!APP.dirty || !canSave() || !APP.docOpen || !DEF.saveCmd) { return; }
+        // Ni par-dessus le travail de qui a la main, ni par-dessus une version plus
+        // récente que l'utilisateur n'a pas encore vue (bandeau « nouvelle version »)
+        if (Pen && !Pen.mayAutosave()) { return; }
+        if (APP.remotePending) { return; }
         // Une demande à la fois : le fichier rendu contiendra toutes les modifications
         // faites jusque-là ; les suivantes relanceront l'autosave (message dirty).
         if (APP.autoPending && Date.now() - APP.autoPending < 15000) { return; }
@@ -311,6 +398,7 @@ define([
 
     var onDirty = function (dirty) {
         APP.dirty = Boolean(dirty);
+        if (APP.dirty && Pen) { Pen.localActivity(); }
         refreshStatus();
         scheduleAutosave();
     };
@@ -476,7 +564,9 @@ define([
         }
         return doCommit(name, bytes, opts).then(function () {
             APP.committing = false;
+            APP.remotePending = false; // ma version est désormais la plus récente
             refreshStatus();
+            if (Pen) { Pen.afterSave(); }
             return true;
         }, function (err) {
             APP.committing = false;
@@ -630,15 +720,28 @@ define([
         var at = fmtTime(c.craft && c.craft.savedAt);
         // Historique ou hors ligne : on montre la version demandée
         if (APP.dirty && !framework.isLocked()) {
+            APP.remotePending = true;
             showBanner(t('remoteVersion', [by, at]), [{
                 label: t('loadRemote'),
                 primary: true,
                 onClick: function () {
                     hideBanner();
+                    APP.remotePending = false;
                     openFile(last.cp.file, c.craft && c.craft.name);
                 }
             }], 'warning', 'remote');
             return;
+        }
+        APP.remotePending = false;
+        if (APP.loadedKey && APP.loadedKey !== 'blank') {
+            if (!APP.docOpen) { APP.followPending = true; return; }
+            var wait = (APP.lastFollowLoad || 0) + FOLLOW_MIN_MS - Date.now();
+            if (wait > 0) {
+                clearTimeout(APP.followTimer);
+                APP.followTimer = setTimeout(showCurrent, wait);
+                return;
+            }
+            APP.lastFollowLoad = Date.now();
         }
         openFile(last.cp.file, c.craft && c.craft.name);
     };
@@ -979,6 +1082,20 @@ define([
         else { fw._.toolbar.$bottomL.append($status); }
         common.getSframeChannel().on('EV_CRAFT_SAVE_NOW', function () { requestSave(); });
 
+        // Présence et prise de main (#2, #3)
+        $presence = $(h('span.cp-app-craft-presence'));
+        if ($title && $title.length) { $title.append($presence); }
+        Pen = Presence.create({
+            framework: fw,
+            metadataMgr: metadataMgr,
+            hasUnsaved: hasUnsaved,
+            upToDate: upToDate,
+            isReadOnly: function () { return fw.isReadOnly(); },
+            requestSave: requestSave,
+            onChange: renderPen
+        });
+        APP.pen = Pen; // pour les tests
+
         fw.onContentUpdate(function (newContent) {
             APP.content = clone(newContent);
             delete APP.content.metadata;
@@ -1090,6 +1207,7 @@ define([
     $('#cp-app-oo-container').remove();
     $('body').addClass('cp-app-craft');
     var editor = h('div#cp-app-craft-editor', [
+        h('div#cp-app-craft-pen', { role: 'status', 'aria-live': 'polite' }),
         h('div#cp-app-craft-banner', { role: 'status' }),
         h('div.cp-app-craft-stage', [
             h('iframe#cp-app-craft-frame', {
@@ -1097,6 +1215,7 @@ define([
                 allow: 'fullscreen; clipboard-write',
                 allowfullscreen: 'true'
             }),
+            h('div#cp-app-craft-lock', { tabindex: '-1', 'aria-hidden': 'true' }),
             h('div#cp-app-craft-loading', [
                 h('span.cp-app-craft-spinner'),
                 h('span.cp-app-craft-loading-text')

@@ -2,6 +2,19 @@
 
 ## Unreleased (branch `dev`)
 
+- **Presence** ([#2](https://github.com/gbuyssens/cryptpad-craft/issues/2)): under the title,
+  who is editing the document right now, shared on CryptPad's encrypted cursor channel.
+- **One editor at a time** ([#3](https://github.com/gbuyssens/cryptpad-craft/issues/3)): the
+  first person who changes the document holds the pen; the others follow live with their
+  editor locked, and can ask to edit (the holder's changes are saved, then the pen passes).
+  The pen is released after a minute without changes or when its holder leaves; when two
+  people start at the same moment, the earlier one keeps it. Autosave never overwrites the
+  holder's work, nor a newer version the user has not seen yet.
+- Real-time co-editing remains the goal ([#6](https://github.com/gbuyssens/cryptpad-craft/issues/6)):
+  proposed upstream as a session carried over the host bridge, with CryptPad's encrypted
+  channels as the relay (storytold/craft-libs#3235).
+- Following live reloads the editor at most every 8 seconds and never over a load in
+  progress, so that it keeps up with an editor who saves every few seconds.
 - Community health files: code of conduct (Contributor Covenant 2.1), contributing
   guidelines, security policy with private vulnerability reporting, issue templates (bug
   report, feature request, routing to the Craft apps and to CryptPad) and pull request

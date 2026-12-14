@@ -78,11 +78,18 @@ passwords, history, templates and end-to-end encryption.
   changes*, *Saving…*, *Saved at …*), not just the pad's, and leaving the page with
   unsaved changes asks for confirmation and starts the save. Exports (PDF, PNG, CSV…)
   are downloaded, never stored as versions.
-- **Several people at once.** CryptPad shows who is in the document. When someone
-  saves, the others get the new version immediately, or, if they have unsaved
-  changes, a banner instead of losing their work. **There is no real-time
-  co-editing**: the Craft apps do not have it. The latest save wins; the previous
-  version stays in the history.
+- **Several people at once: one editor at a time.** The Craft apps have no real-time
+  co-editing, so the integration lets one person edit at a time and the others follow.
+  The first person who changes the document holds the pen, and everyone sees under the
+  title who is editing. The others follow live (each autosave reaches them within
+  seconds) and their editor is locked meanwhile; *Ask to edit* gets the holder's changes
+  saved, then the pen passes. The pen is released after a minute without changes, or
+  when its holder leaves. This travels on CryptPad's encrypted cursor channel and never
+  enters the document. If two people still change the document at the same moment, the
+  first one keeps the pen and the other is told that their changes wait for their turn.
+  Real-time co-editing remains the goal ([#6](https://github.com/gbuyssens/cryptpad-craft/issues/6)):
+  it needs live sessions in the Craft apps, proposed to run over CryptPad's encrypted
+  channels.
 - **Read-only links** open the document without the ability to save (WordCraft and
   DeckCraft start in their reading views).
 - **Drive features**: *Import* (`.docx`, `.doc`, `.odt`, `.xlsx`, `.ods`, `.csv`,

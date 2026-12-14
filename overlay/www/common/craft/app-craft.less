@@ -83,6 +83,37 @@ body.cp-app-craft {
         animation: cp-app-craft-spin 0.9s linear infinite;
     }
 
+    // Prise de main (#3) : qui modifie, et le bouton pour demander la main
+    #cp-app-craft-pen {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 12px;
+        font-size: 13px;
+        background: #efe9fb;
+        color: #2a1a4a;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+        .cp-app-craft-pen-text { flex: 1; }
+        .btn { white-space: nowrap; }
+    }
+    // Quelqu'un d'autre a la main : l'éditeur suit sans pouvoir être modifié
+    #cp-app-craft-lock {
+        display: none;
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        cursor: not-allowed;
+        background: transparent;
+        outline: none;
+    }
+    // Sous le titre : qui modifie en ce moment (#2)
+    .cp-toolbar-title .cp-app-craft-presence {
+        display: block;
+        font-size: 12px;
+        color: #6b46c1;
+        &::before { content: "✎ "; }
+    }
+
     #cp-app-craft-banner {
         display: none;
         align-items: center;
