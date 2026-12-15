@@ -82,7 +82,8 @@ passwords, history, templates and end-to-end encryption.
   co-editing, so the integration lets one person edit at a time and the others follow.
   The first person who changes the document holds the pen, and everyone sees under the
   title who is editing. The others follow live (each autosave reaches them within
-  seconds) and their editor is locked meanwhile; *Ask to edit* gets the holder's changes
+  seconds, opened in place without reloading the editor in Document, Spreadsheet,
+  Presentation and CAD drawing) and their editor is locked meanwhile; *Ask to edit* gets the holder's changes
   saved, then the pen passes. The pen is released after a minute without changes, or
   when its holder leaves. This travels on CryptPad's encrypted cursor channel and never
   enters the document. If two people still change the document at the same moment, the
@@ -166,7 +167,14 @@ rules, OnlyOffice-like handling for password changes and templates).
 - `afterOpen`: a command run after a file is opened, whose output is ignored (CADCraft names
   the drawing with `saveas` so that its quick save works);
 - `busyCheck`: a command whose numeric answer, when above zero, postpones the autosave
-  (CADCraft: `getvar CMDACTIVE`, so that a drawing command in progress is not interrupted).
+  (CADCraft: `getvar CMDACTIVE`, so that a drawing command in progress is not interrupted);
+- `replaceOpen`: how the app opens a new version in place of the current one, so that
+  following someone's edits needs no reload. Either a document list and a close command
+  (`{"list": [cmd, params], "items": key or null, "key": "id", "close": [cmd, {"id": "$id"}]}`:
+  WordCraft, GridCraft), or the commands that close the previous document once the new one
+  is shown (`{"after": [[cmd, params], …]}`: DeckCraft, CADCraft). Without it, or when a step
+  fails, the editor is reloaded. Upstream request for a generic way:
+  [storytold/craft-libs#4851](https://github.com/storytold/craft-libs/issues/4851).
 
 `firstVersion` can also be `app`: the user creates the file in the app (or opens one from
 the Drive) and its first save becomes version 1 (FigCraft, which has no scripting API in the

@@ -88,7 +88,8 @@ l'historique, les modèles et le chiffrement de bout en bout.
   co-édition en temps réel : l'intégration laisse donc une personne modifier à la fois,
   et les autres suivent. La première personne qui modifie le document a la main, et
   chacun voit sous le titre qui modifie. Les autres suivent en direct (chaque
-  enregistrement automatique leur arrive en quelques secondes) et leur éditeur est
+  enregistrement automatique leur arrive en quelques secondes, ouvert sur place sans
+  recharger l'éditeur dans Document, Tableur, Présentation et DAO) et leur éditeur est
   verrouillé pendant ce temps ; *Demander la main* fait enregistrer les modifications en
   cours, puis la main passe. Elle se libère après une minute sans modification, ou quand
   la personne quitte le document. Ces informations passent par le canal chiffré des
@@ -185,7 +186,14 @@ droits, gestion façon OnlyOffice du changement de mot de passe et des modèles)
 - `afterOpen` : commande lancée après l'ouverture d'un fichier, dont le résultat est ignoré
   (CADCraft nomme le dessin avec `saveas` pour que son `qsave` fonctionne) ;
 - `busyCheck` : commande dont la réponse numérique, si elle est positive, repousse
-  l'autosave (CADCraft : `getvar CMDACTIVE`, pour ne pas interrompre un tracé en cours).
+  l'autosave (CADCraft : `getvar CMDACTIVE`, pour ne pas interrompre un tracé en cours) ;
+- `replaceOpen` : comment l'app ouvre une nouvelle version à la place de l'actuelle, pour
+  suivre les modifications de quelqu'un sans recharger. Soit une liste des documents et une
+  commande de fermeture (`{"list": [cmd, params], "items": clé ou null, "key": "id", "close":
+  [cmd, {"id": "$id"}]}` : WordCraft, GridCraft), soit les commandes qui ferment l'ancien
+  document une fois le nouveau affiché (`{"after": [[cmd, params], …]}` : DeckCraft,
+  CADCraft). Sans ce champ, ou si une étape échoue, l'éditeur est rechargé. Demande en amont
+  d'un moyen générique : [storytold/craft-libs#4851](https://github.com/storytold/craft-libs/issues/4851).
 
 `firstVersion` peut aussi valoir `app` : l'utilisateur crée le fichier dans l'app (ou en ouvre
 un depuis le Drive) et son premier enregistrement devient la version 1 (cas de FigCraft, qui

@@ -81,6 +81,7 @@ types.forEach((t) => {
         saveAsCmd: t.saveAsCmd || ['file.saveAs', { path: '$name' }],
         afterOpen: t.afterOpen || null,
         busyCheck: t.busyCheck || null,
+        replaceOpen: t.replaceOpen || null,
         viewer: Boolean(t.viewer)
     };
 });

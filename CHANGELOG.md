@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (branch `dev`)
+
+- **Following without reloading** ([#11](https://github.com/gbuyssens/cryptpad-craft/issues/11)):
+  a new version saved by the person editing opens in place in the follower's editor, without
+  restarting the app, in Document, Spreadsheet, Presentation and CAD drawing (the app opens it
+  as a second document, then the previous one is closed with the app's own command); other
+  apps, and any failed step, fall back to the reload. Following can therefore keep up every
+  3 seconds instead of 8.
+- `types.json`: `replaceOpen`. Upstream request for a generic replace:
+  [storytold/craft-libs#4851](https://github.com/storytold/craft-libs/issues/4851).
+
 ## 0.6.0 — 2026-12-14
 
 - **Presence** ([#2](https://github.com/gbuyssens/cryptpad-craft/issues/2)): under the title,

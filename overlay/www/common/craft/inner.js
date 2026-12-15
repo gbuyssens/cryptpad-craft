@@ -48,6 +48,9 @@ define([
     // une app Craft (WebAssembly) prend quelques secondes : à chaque enregistrement de qui
     // a la main (toutes les 4 s en pleine frappe), elle ne finirait jamais de se charger.
     var FOLLOW_MIN_MS = 8 * 1000;
+    // Les apps qui savent ouvrir une version sur place (types.json, replaceOpen, #11) ne se
+    // rechargent pas : on peut suivre de plus près.
+    var FOLLOW_IN_PLACE_MS = 3 * 1000;
     var t = I18n.make(Messages._languageUsed);
     var saveAs = (typeof(FileSaver) === 'function' && FileSaver) || window.saveAs;
 
@@ -260,6 +263,7 @@ define([
 
     // (Re)charge l'app dans l'iframe ; `file` = { name, bytes } à ouvrir.
     var loadFrame = function (file, after) {
+        APP.frameLoads = (APP.frameLoads || 0) + 1; // pour les tests (#11)
         APP.appReady = false;
         APP.docOpen = false;    // vrai une fois le fichier réellement ouvert dans l'app
         APP.dirty = false;
@@ -322,23 +326,119 @@ define([
                     APP.docReadySent = true;
                     common.getSframeChannel().event('EV_OO_DOC_READY');
                 }
-                if (f && DEF.afterOpen && canSave()) {
-                    // Ex. CADCraft : un dessin reçu n'a pas de nom de fichier ; un « enregistrer
-                    // sous » le lui donne. La copie qu'il rend n'est pas une nouvelle version.
-                    APP.ignoreSaveName = f.name;
-                    setTimeout(function () { if (APP.ignoreSaveName === f.name) { APP.ignoreSaveName = null; } }, 20000);
-                    // L'app peut ne pas avoir fini de lire le fichier : on réessaie un moment
-                    var tries = 0;
-                    var runAfterOpen = function () {
-                        exec(DEF.afterOpen[0], withName(DEF.afterOpen[1], f.name)).catch(function (e) {
-                            if (++tries < 15) { return void setTimeout(runAfterOpen, 1000); }
-                            console.warn('CRAFT_AFTER_OPEN', e);
-                        });
-                    };
-                    runAfterOpen();
-                }
+                if (f) { runAfterOpen(f.name); }
                 if (typeof(after) === 'function') { after(); }
             }, f ? 500 : 300); });
+        });
+    };
+
+    // Ex. CADCraft : un dessin reçu n'a pas de nom de fichier ; un « enregistrer sous » le lui
+    // donne. La copie qu'il rend n'est pas une nouvelle version. L'app peut ne pas avoir fini
+    // de lire le fichier : on réessaie un moment.
+    var runAfterOpen = function (name) {
+        if (!DEF.afterOpen || !canSave()) { return; }
+        APP.ignoreSaveName = name;
+        setTimeout(function () { if (APP.ignoreSaveName === name) { APP.ignoreSaveName = null; } }, 20000);
+        var tries = 0;
+        var attempt = function () {
+            exec(DEF.afterOpen[0], withName(DEF.afterOpen[1], name)).catch(function (e) {
+                if (++tries < 15) { return void setTimeout(attempt, 1000); }
+                console.warn('CRAFT_AFTER_OPEN', e);
+            });
+        };
+        attempt();
+    };
+
+    // ---------------------------------------------- ouvrir sur place (#11)
+    //
+    // Suivre les enregistrements d'un autre sans recharger l'app : la nouvelle version est
+    // envoyée à l'app en cours, qui l'ouvre comme un second document, puis l'ancien est fermé
+    // par la commande de l'app (types.json, replaceOpen) : liste des documents et fermeture
+    // de l'ancien (WordCraft, GridCraft), ou ancien document en position 0 (DeckCraft,
+    // CADCraft). Résout false si l'app ne sait pas faire ou si une étape échoue : on recharge.
+    var withValue = function (params, value) {
+        return JSON.parse(JSON.stringify(params || {}).replace('"$id"', JSON.stringify(value)));
+    };
+    var listDocs = function (r) {
+        return exec(r.list[0], r.list[1]).then(function (res) {
+            var items = r.items ? (res && res[r.items]) : res;
+            return Array.isArray(items) ? items : [];
+        });
+    };
+    var fingerprint = function () {
+        var a = api();
+        if (!a || typeof(a.docInspect) !== 'function') { return Promise.resolve(''); }
+        return Promise.resolve(a.docInspect()).then(function (d) {
+            var str = JSON.stringify(d) || '';
+            return str.length + ':' + str.slice(0, 4000);
+        }, function () { return ''; });
+    };
+    var waitFor = function (check, timeout) {
+        var t0 = Date.now();
+        return new Promise(function (resolve) {
+            var tick = function () {
+                Promise.resolve(check()).then(function (ok) {
+                    if (ok) { return resolve(true); }
+                    if (Date.now() - t0 > timeout) { return resolve(false); }
+                    setTimeout(tick, 300);
+                }, function () {
+                    if (Date.now() - t0 > timeout) { return resolve(false); }
+                    setTimeout(tick, 300);
+                });
+            };
+            tick();
+        });
+    };
+    var openInPlace = function (name, bytes) {
+        var r = DEF.replaceOpen;
+        if (!r || !APP.appReady || !APP.docOpen || APP.dirty || DEF.mediaImport) { return Promise.resolve(false); }
+        var post = function () {
+            var copy = bytes.slice();
+            postToApp({ type: DEF.craft + ':open', name: name, bytes: copy.buffer }, [copy.buffer]);
+        };
+        // Les versions qui arrivent pendant l'échange attendent leur tour (followPending)
+        APP.docOpen = false;
+        var steps;
+        if (r.list) {
+            steps = listDocs(r).then(function (before) {
+                var old = before.map(function (d) { return d[r.key]; });
+                if (!old.length) { throw new Error('NO_DOC'); }
+                post();
+                return waitFor(function () {
+                    return listDocs(r).then(function (now) {
+                        return now.some(function (d) { return old.indexOf(d[r.key]) === -1; });
+                    });
+                }, 20000).then(function (ok) {
+                    if (!ok) { throw new Error('NEW_DOC_NOT_SEEN'); }
+                    return old.reduce(function (pr, id) {
+                        return pr.then(function () { return exec(r.close[0], withValue(r.close[1], id)); });
+                    }, Promise.resolve());
+                });
+            });
+        } else {
+            // Sans liste : on attend que le document affiché change avant de fermer
+            // l'ancien ; sinon on ne ferme rien (on rechargera, ce qui remet tout à plat).
+            steps = fingerprint().then(function (before) {
+                post();
+                return waitFor(function () {
+                    return fingerprint().then(function (now) { return now && now !== before; });
+                }, 20000);
+            }).then(function (changed) {
+                if (!changed) { throw new Error('DOC_UNCHANGED'); }
+                return (r.after || []).reduce(function (pr, c) {
+                    return pr.then(function () { return exec(c[0], c[1]); });
+                }, Promise.resolve());
+            });
+        }
+        var done = function (ok) {
+            APP.docOpen = true;
+            APP.frameReplaces = (APP.frameReplaces || 0) + (ok ? 1 : 0);
+            if (APP.followPending) { APP.followPending = false; setTimeout(showCurrent); }
+            return ok;
+        };
+        return steps.then(function () { return done(true); }, function (e) {
+            console.warn('CRAFT_OPEN_IN_PLACE', e);
+            return done(false);
         });
     };
 
@@ -686,13 +786,27 @@ define([
 
     var openFile = function (href, name) {
         var token = ++APP.loadToken;
-        showLoading(t('opening'));
+        // Une nouvelle version d'un document déjà affiché : l'app peut l'ouvrir sur place (#11)
+        var inPlace = Boolean(DEF.replaceOpen) && APP.appReady && APP.docOpen && !APP.dirty &&
+            Boolean(APP.loadedKey) && APP.loadedKey !== 'blank' && APP.loadedKey !== href;
+        if (!inPlace) { showLoading(t('opening')); }
         return Files.fetch(href, { fileHost: privateData.fileHost || privateData.origin }).then(function (res) {
             if (token !== APP.loadToken) { return; }
-            APP.loadedKey = href;
-            APP.currentBytes = res.bytes;
-            APP.currentName = Apps.baseName(name || res.name) || titleName();
-            loadFrame({ name: APP.currentName, bytes: res.bytes });
+            var fileName = Apps.baseName(name || res.name) || titleName();
+            return (inPlace ? openInPlace(fileName, res.bytes) : Promise.resolve(false)).then(function (ok) {
+                if (token !== APP.loadToken) { return; }
+                APP.loadedKey = href;
+                APP.currentBytes = res.bytes;
+                APP.currentName = fileName;
+                if (ok) {
+                    showLoading(false);
+                    refreshStatus();
+                    runAfterOpen(fileName);
+                } else {
+                    loadFrame({ name: fileName, bytes: res.bytes });
+                }
+            });
+        }).then(function () {
             if (APP.relinkCheck) {
                 APP.relinkCheck = false;
                 setTimeout(relinkIfNeeded, 1500);
@@ -746,7 +860,7 @@ define([
         APP.remotePending = false;
         if (APP.loadedKey && APP.loadedKey !== 'blank') {
             if (!APP.docOpen) { APP.followPending = true; return; }
-            var wait = (APP.lastFollowLoad || 0) + FOLLOW_MIN_MS - Date.now();
+            var wait = (APP.lastFollowLoad || 0) + (DEF.replaceOpen ? FOLLOW_IN_PLACE_MS : FOLLOW_MIN_MS) - Date.now();
             if (wait > 0) {
                 clearTimeout(APP.followTimer);
                 APP.followTimer = setTimeout(showCurrent, wait);

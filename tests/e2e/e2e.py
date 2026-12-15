@@ -378,6 +378,9 @@ async def run_collab(browser, page):
     await wait_app(fb)
     await asyncio.sleep(3)
 
+    # Compteurs de B avant tout : chargements de l'app, ouvertures sur place (#11)
+    charges_b = await fb.evaluate("() => [APP.frameLoads || 0, APP.frameReplaces || 0]")
+
     # A modifie : A a la main, B est verrouillé et voit qui modifie
     await type_in_app(page, fa, "Alice tape")
     sa, ok_a = await wait_pen(fa, lambda s: s["mine"])
@@ -386,12 +389,19 @@ async def run_collab(browser, page):
          ok_a and ok_b and bool(sb["presence"]), a=sa, b=sb)
     await pb.screenshot(path=f"{OUT}/collab-1-suivi.png")
 
-    # L'enregistrement automatique de A arrive chez B, en direct
+    # L'enregistrement automatique de A arrive chez B, en direct, sans recharger son éditeur (#11)
     await wait_rev(fa, 2, timeout=60)
     key_a = await fa.evaluate("() => APP.loadedKey")
     sb, ok = await wait_pen(fb, lambda s: s["key"] == key_a, timeout=40)
     found = await file_contains(fb, "Alice tape") if ok else False
     note("collaboration : B suit en direct la version enregistrée par A", ok and bool(found), b_charge=ok, dans=found)
+    await fb.wait_for_function("() => APP.docOpen", timeout=30000)
+    apres_b = await fb.evaluate("() => [APP.frameLoads || 0, APP.frameReplaces || 0, document.title]")
+    texte_b = await craft(fb, "doc", "document.text")
+    note("collaboration : la nouvelle version s'ouvre sur place, sans recharger l'éditeur de B",
+         apres_b[0] == charges_b[0] and apres_b[1] > charges_b[1] and "Alice tape" in str(texte_b),
+         rechargements=[charges_b[0], apres_b[0]], ouvertures_sur_place=[charges_b[1], apres_b[1]],
+         texte_affiche=str(texte_b)[:80])
 
     # A continue d'écrire ; B demande la main : A enregistre puis la lui passe. B doit
     # avoir fini de charger avant qu'A écrive : sinon, sous charge, A rend la main pour

@@ -36,7 +36,22 @@
         }
       ],
       "saveCmd": "file.save",
-      "readView": "view.readMode"
+      "readView": "view.readMode",
+      "replaceOpen": {
+        "list": [
+          "view.switchWindows",
+          {}
+        ],
+        "items": "documents",
+        "key": "id",
+        "close": [
+          "file.closeDocument",
+          {
+            "id": "$id",
+            "force": true
+          }
+        ]
+      }
     },
     {
       "type": "sheet",
@@ -61,7 +76,22 @@
         "tsv"
       ],
       "firstVersion": "saveBytes",
-      "saveCmd": "file.save"
+      "saveCmd": "file.save",
+      "replaceOpen": {
+        "list": [
+          "window.list",
+          {}
+        ],
+        "items": null,
+        "key": "doc",
+        "close": [
+          "window.close",
+          {
+            "doc": "$id",
+            "force": true
+          }
+        ]
+      }
     },
     {
       "type": "presentation",
@@ -88,7 +118,21 @@
       ],
       "firstVersion": "saveBytes",
       "saveCmd": "file.save",
-      "readView": "view.reading"
+      "readView": "view.reading",
+      "replaceOpen": {
+        "after": [
+          [
+            "window.next",
+            {
+              "index": 0
+            }
+          ],
+          [
+            "file.close",
+            {}
+          ]
+        ]
+      }
     },
     {
       "type": "pdfcraft",
@@ -232,7 +276,23 @@
         {
           "name": "CMDACTIVE"
         }
-      ]
+      ],
+      "replaceOpen": {
+        "after": [
+          [
+            "close",
+            {
+              "index": 0
+            }
+          ],
+          [
+            "document.switch",
+            {
+              "index": 0
+            }
+          ]
+        ]
+      }
     }
   ]
 }
