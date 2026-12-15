@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (branch `dev`)
+## 0.7.0 — 2026-12-15
 
 - **Following without reloading** ([#11](https://github.com/gbuyssens/cryptpad-craft/issues/11)):
   a new version saved by the person editing opens in place in the follower's editor, without
@@ -10,6 +10,8 @@
   3 seconds instead of 8.
 - `types.json`: `replaceOpen`. Upstream request for a generic replace:
   [storytold/craft-libs#4851](https://github.com/storytold/craft-libs/issues/4851).
+- Tests: a follower step checks the new version opens in place without reloading the editor.
+  Whole suite: 67/67. Tried on a production instance before release.
 
 ## 0.6.0 — 2026-12-14
 

@@ -6,7 +6,7 @@
   <a href="LICENSE"><img alt="Licence : AGPL-3.0-or-later" src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-6366f1"></a>
   <a href="https://github.com/cryptpad/cryptpad"><img alt="CryptPad 2026.10.2" src="https://img.shields.io/badge/CryptPad-2026.10.2-0d9488"></a>
   <a href="#les-apps"><img alt="7 apps Craft" src="https://img.shields.io/badge/apps%20Craft-7-a855f7"></a>
-  <a href="#tests"><img alt="Tests e2e : 66 sur 66" src="https://img.shields.io/badge/tests%20e2e-66%2F66-16a34a"></a>
+  <a href="#tests"><img alt="Tests e2e : 67 sur 67" src="https://img.shields.io/badge/tests%20e2e-67%2F67-16a34a"></a>
   <a href="#confidentialité"><img alt="Aucune télémétrie" src="https://img.shields.io/badge/t%C3%A9l%C3%A9m%C3%A9trie-aucune-334155"></a>
 </p>
 
