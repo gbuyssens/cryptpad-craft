@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased (branch `dev`)
+## 0.8.0 — 2026-12-27
 
 - Craft apps updated: WordCraft 0.22.0, DeckCraft 0.21.0, FigCraft 0.21.0, CADCraft 0.22.1
   (GridCraft 0.20.0, PdfCraft 0.23.2 and FilmCraft 0.21.1 unchanged). The in-place open of
   Document, Presentation and CAD drawing was measured again on the new builds: same commands,
   no stray `dirty` or `save` message.
+- Tests: whole suite 67/67. Tried on a production instance before release.
 
 ## 0.7.0 — 2026-12-15
 
