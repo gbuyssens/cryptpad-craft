@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (branch `dev`)
+
+- Craft apps updated: WordCraft 0.22.0, DeckCraft 0.21.0, FigCraft 0.21.0, CADCraft 0.22.1
+  (GridCraft 0.20.0, PdfCraft 0.23.2 and FilmCraft 0.21.1 unchanged). The in-place open of
+  Document, Presentation and CAD drawing was measured again on the new builds: same commands,
+  no stray `dirty` or `save` message.
+
 ## 0.7.0 — 2026-12-15
 
 - **Following without reloading** ([#11](https://github.com/gbuyssens/cryptpad-craft/issues/11)):

@@ -1,9 +1,9 @@
 # Builds web publiés par ArtCraft (https://github.com/storytold), vérifiés par SHA-256.
 # app        version  sha256 de <app>-web-<version>.zip
-wordcraft    0.21.0   56bb1f196094694004d5439115df44375d40f852d810f1506e2b443fa4451b3f
+wordcraft    0.22.0   ea3eeb3b4239964de05b27264e46fe0b2722f68b3bcffb3a2e7425ce5f416b40
 gridcraft    0.20.0   0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e
-deckcraft    0.20.0   43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551
+deckcraft    0.21.0   d23f0dc62b087b09fbed2c8cecd2428117efda5f81abfc7efac32fb8e168ef62
 pdfcraft     0.23.2   b5e754838b000e4ad1633cfe9f73b268a3a1dc905ffcfbfdbadd530c9358dedb
 filmcraft    0.21.1   76ac2218397c3a1452dd3b9c7f434be1040820e9d4eff0d6c25f272276200854
-figcraft     0.20.0   cc35a8151ceaf5ebd8651069c8d02279d88e1f6d577175eddf48afd4b77577d8
-cadcraft     0.21.0   196dcb94489b088079790378ee331765d7abf4738da262563ceb08019b408ee3
+figcraft     0.21.0   d67f3efca648206a0c986edb2a23f1fecb8cab4ec7539682abadf1acdad20be9
+cadcraft     0.22.1   822b417c3f4b176cdff55dbd35748d801ac70863cdfaf99ae61c6c3df490267c
